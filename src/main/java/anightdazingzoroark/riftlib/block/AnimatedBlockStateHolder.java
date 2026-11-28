@@ -40,6 +40,7 @@ public abstract class AnimatedBlockStateHolder implements IAnimatable<AnimationD
 
     @Nullable
     public TileEntity getTileEntity() {
+        if (this.world == null) return null;
         return this.world.getTileEntity(this.pos);
     }
 

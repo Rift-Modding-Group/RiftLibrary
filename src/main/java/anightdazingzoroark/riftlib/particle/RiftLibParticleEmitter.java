@@ -19,6 +19,8 @@ import anightdazingzoroark.riftlib.util.QuaternionUtils;
 import anightdazingzoroark.riftlib.util.VectorUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.BufferBuilder;
+import net.minecraft.client.renderer.GlStateManager;
+import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
 import net.minecraft.entity.Entity;
@@ -31,6 +33,7 @@ import org.apache.commons.lang3.tuple.ImmutablePair;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL13;
 import org.joml.Quaternionf;
 
 import java.util.ArrayList;
@@ -48,7 +51,7 @@ public class RiftLibParticleEmitter implements MolangObject {
     @NotNull
     private final String particleIdentifier;
     @Nullable
-    private final AnimatedLocator locator;
+    private AnimatedLocator locator;
     @Nullable
     private final World world;
     private final int emitterId; //this is mostly for debugging
@@ -169,6 +172,12 @@ public class RiftLibParticleEmitter implements MolangObject {
     public void update() {
         if (this.isDead()) return;
 
+        if (this.locator != null) {
+            AnimatedLocator currentLocator = this.locator.getAnimationData().getAnimatable()
+                    .getAnimationData().getAnimatedLocator(this.locator.getName());
+            if (currentLocator != null) this.locator = currentLocator;
+        }
+
         RiftLibEmitterLifetimeComponent lifetimeComponent = this.emitterLifetime;
         RiftLibEmitterRateComponent rateComponent = this.emitterRate;
         if (lifetimeComponent == null) {
@@ -273,6 +282,10 @@ public class RiftLibParticleEmitter implements MolangObject {
         Entity camera = Minecraft.getMinecraft().getRenderViewEntity();
         if (camera == null) return;
 
+        int activeTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+        GlStateManager.setActiveTexture(OpenGlHelper.defaultTexUnit);
+        boolean textureEnabled = GL11.glIsEnabled(GL11.GL_TEXTURE_2D);
+        GlStateManager.enableTexture2D();
         Minecraft.getMinecraft().getTextureManager().bindTexture(this.textureLocation);
         this.material.beginDraw();
         Tessellator tess = Tessellator.getInstance();
@@ -294,6 +307,8 @@ public class RiftLibParticleEmitter implements MolangObject {
         buffer.setTranslation(0D, 0D, 0D);
         tess.draw();
         this.material.endDraw();
+        if (!textureEnabled) GlStateManager.disableTexture2D();
+        GlStateManager.setActiveTexture(activeTexture);
     }
 
     public void killEmitter() {

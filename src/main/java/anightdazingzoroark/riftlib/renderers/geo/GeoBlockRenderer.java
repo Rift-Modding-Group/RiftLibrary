@@ -3,6 +3,8 @@ package anightdazingzoroark.riftlib.renderers.geo;
 import anightdazingzoroark.riftlib.block.AnimatedBlockStateHolder;
 import anightdazingzoroark.riftlib.block.AnimatedBlockRegistry;
 import anightdazingzoroark.riftlib.core.IAnimatableModel;
+import anightdazingzoroark.riftlib.core.IAnimatable;
+import anightdazingzoroark.riftlib.model.ServerModelRegistry;
 import anightdazingzoroark.riftlib.core.controller.AnimationController;
 import anightdazingzoroark.riftlib.core.util.Color;
 import anightdazingzoroark.riftlib.geo.GeoBone;
@@ -23,6 +25,7 @@ import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.util.EnumFacing;
+import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.math.AxisAlignedBB;
 import net.minecraft.util.math.BlockPos;
@@ -48,6 +51,10 @@ public abstract class GeoBlockRenderer<A extends AnimatedBlockStateHolder> imple
         AnimationController.addModelFetcher(object -> {
             if (object instanceof AnimatedBlockStateHolder holder) {
                 GeoBlockRenderer<?> renderer = getRenderer(holder.getBlockState().getBlock());
+                if (renderer != null) return (IAnimatableModel) renderer.getGeoModelProvider();
+            }
+            else if (object instanceof TileEntity tile && tile.getWorld() != null) {
+                GeoBlockRenderer<?> renderer = getRenderer(tile.getWorld().getBlockState(tile.getPos()).getBlock());
                 if (renderer != null) return (IAnimatableModel) renderer.getGeoModelProvider();
             }
             return null;
@@ -211,10 +218,24 @@ public abstract class GeoBlockRenderer<A extends AnimatedBlockStateHolder> imple
         return 4096;
     }
 
+    @SuppressWarnings({"rawtypes", "unchecked"})
     public void render(A holder, double x, double y, double z, float partialTicks) {
-        GeoModel model = this.modelProvider.getModel(holder);
-        this.modelProvider.setClientAnimations(holder);
-        this.modelProvider.createAndUpdateAnimatedLocators(holder);
+        GeoModel model;
+        if (holder.getTileEntity() instanceof IAnimatable<?> animatable && ServerModelRegistry.hasServerModel(animatable)) {
+            AnimatedGeoModel tileModel = ServerModelRegistry.getServerModel(animatable);
+            tileModel.prepareClientAnimationPose(animatable);
+            model = tileModel.getModel(animatable);
+        }
+        else {
+            model = this.modelProvider.getModel(holder);
+            this.modelProvider.setClientAnimations(holder);
+            this.modelProvider.createAndUpdateAnimatedLocators(holder);
+        }
+        if (holder.getTileEntity() instanceof IAnimatable<?> animatable) {
+            holder.getAnimationData().createAnimatedObjects(model);
+            holder.getAnimationData().getAnimatedLocators().putAll(animatable.getAnimationData().getAnimatedLocators());
+            holder.getAnimationData().updateAnimatedLocators();
+        }
 
         int light = holder.getWorld().getCombinedLight(holder.getPos(), holder.getBlockState().getLightValue(holder.getWorld(), holder.getPos()));
         OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, light & 65535, light >> 16);

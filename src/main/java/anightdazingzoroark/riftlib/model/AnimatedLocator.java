@@ -7,7 +7,7 @@ import anightdazingzoroark.riftlib.particle.ParticleInformation;
 import anightdazingzoroark.riftlib.particle.ParticleTicker;
 import anightdazingzoroark.riftlib.particle.RiftLibParticleEmitter;
 import anightdazingzoroark.riftlib.util.QuaternionUtils;
-import anightdazingzoroark.riftlib.util.VectorUtils;
+import anightdazingzoroark.riftlib.util.MatrixStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.math.Vec3d;
 import net.minecraftforge.fml.relauncher.Side;
@@ -15,6 +15,7 @@ import net.minecraftforge.fml.relauncher.SideOnly;
 import org.jetbrains.annotations.NotNull;
 import org.joml.Quaternionf;
 
+import javax.vecmath.Vector4f;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -61,15 +62,23 @@ public class AnimatedLocator {
     //-----model space stuff starts here-----
     @NotNull
     public Vec3d getModelSpacePosition() {
-        Vec3d boneDispOffset = this.getPositionOffsetFromBoneDisplacements();
-        Vec3d boneRotOffset = this.getPositionOffsetFromBoneRotations();
-        Vec3d locatorPos = this.getLocatorPosition();
-
-        return new Vec3d(
-                locatorPos.x + boneDispOffset.x + boneRotOffset.x,
-                locatorPos.y + boneDispOffset.y + boneRotOffset.y,
-                locatorPos.z + boneDispOffset.z + boneRotOffset.z
+        List<GeoBone> parents = new ArrayList<>();
+        for (GeoBone bone = this.locator.parent; bone != null; bone = bone.parent) parents.add(bone);
+        MatrixStack matrices = new MatrixStack();
+        for (GeoBone bone : parents.reversed()) {
+            matrices.translate(bone);
+            matrices.moveToPivot(bone);
+            matrices.rotate(bone);
+            matrices.scale(bone);
+            matrices.moveBackFromPivot(bone);
+        }
+        Vector4f point = new Vector4f(
+                this.locator.getPosition().x / 16f,
+                this.locator.getPosition().y / 16f,
+                this.locator.getPosition().z / 16f, 1f
         );
+        matrices.getModelMatrix().transform(point);
+        return new Vec3d(point.x * 16D, point.y * 16D, point.z * 16D);
     }
 
     @NotNull
@@ -143,69 +152,6 @@ public class AnimatedLocator {
         return this.worldSpaceYXZQuaternion;
     }
     //-----world space stuff ends here-----
-
-    private Vec3d getPositionOffsetFromBoneDisplacements() {
-        Vec3d toReturn = Vec3d.ZERO;
-        GeoBone boneToTest = this.locator.parent;
-
-        while (boneToTest != null) {
-            toReturn = toReturn.add(boneToTest.getPosition().x, boneToTest.getPosition().y, boneToTest.getPosition().z);
-            boneToTest = boneToTest.parent;
-        }
-        return toReturn;
-    }
-
-    private Vec3d getPositionOffsetFromBoneRotations() {
-        Vec3d locatorPos = this.getLocatorPosition();
-        Vec3d vecPos = locatorPos;
-
-        List<GeoBone> chain = new ArrayList<>();
-        for (GeoBone boneToTest = this.locator.parent; boneToTest != null; boneToTest = boneToTest.parent) chain.add(boneToTest);
-
-        //evaluate from child to parent. MatrixStack multiplies parent transforms before
-        //child transforms, so the locator point is affected by child transforms first.
-        for (GeoBone boneToTest : chain) {
-            //get vector for direction from pivot to pos
-            Vec3d vecPivot = new Vec3d(
-                    boneToTest.getPivot().x,
-                    boneToTest.getPivot().y,
-                    boneToTest.getPivot().z
-            );
-            Vec3d vecDirection = vecPos.subtract(vecPivot);
-
-            //create quaternion from current rotations, conjugate it too
-            Quaternionf quatBoneRot = QuaternionUtils.createXYZQuaternion(
-                    boneToTest.getRotation().x,
-                    boneToTest.getRotation().y,
-                    boneToTest.getRotation().z
-            );
-            quatBoneRot.normalize();
-
-            Quaternionf quatBoneRotConj = new Quaternionf();
-            quatBoneRot.conjugate(quatBoneRotConj);
-
-            //rotate vecDirection
-            Quaternionf quatVecDirection = VectorUtils.convertToQuaternion(vecDirection);
-            Quaternionf temp = new Quaternionf();
-            Quaternionf quatRotatedVecDirection = new Quaternionf();
-            quatBoneRot.mul(quatVecDirection, temp);
-            temp.mul(quatBoneRotConj, quatRotatedVecDirection);
-            Vec3d rotatedVecDirection = VectorUtils.convertQuaternionToVec(quatRotatedVecDirection);
-
-            //update vecPos
-            vecPos = rotatedVecDirection.add(vecPivot);
-        }
-
-        return vecPos.subtract(locatorPos);
-    }
-
-    private Vec3d getLocatorPosition() {
-        return new Vec3d(
-                this.locator.getPosition().x,
-                this.locator.getPosition().y,
-                this.locator.getPosition().z
-        );
-    }
 
     public RiftLibParticleEmitter createParticleEmitter(ParticleInformation builder) {
         RiftLibParticleEmitter emitterToAdd = new RiftLibParticleEmitter(builder, Minecraft.getMinecraft().world, this);

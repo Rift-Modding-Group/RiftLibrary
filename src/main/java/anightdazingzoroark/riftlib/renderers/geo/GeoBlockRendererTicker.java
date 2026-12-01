@@ -9,6 +9,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.culling.ICamera;
 import net.minecraft.entity.Entity;
+import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.math.BlockPos;
 import net.minecraftforge.client.MinecraftForgeClient;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
@@ -36,7 +37,7 @@ public class GeoBlockRendererTicker {
                 BlockPos pos = entry.getPos();
                 if (pos.distanceSqToCenter(cameraX, cameraY, cameraZ) > renderer.getRenderDistanceSquared()) continue;
                 if (entry.getRenderBoundingBox() == null) entry.setRenderBoundingBox(renderer.getRenderBoundingBox(entry.getBlockState(), pos));
-                if (!camera.isBoundingBoxInFrustum(entry.getRenderBoundingBox())) continue;
+                if (entry.getRenderBoundingBox() != TileEntity.INFINITE_EXTENT_AABB && !camera.isBoundingBoxInFrustum(entry.getRenderBoundingBox())) continue;
                 AnimatedBlockStateHolder holder = entry.getOrCreateHolder(cameraEntity.world);
                 renderer.render(holder, pos.getX() - cameraX, pos.getY() - cameraY, pos.getZ() - cameraZ, partialTicks);
             }

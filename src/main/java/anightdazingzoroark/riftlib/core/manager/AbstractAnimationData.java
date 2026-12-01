@@ -11,6 +11,8 @@ import anightdazingzoroark.riftlib.geo.GeoLocator;
 import anightdazingzoroark.riftlib.geo.GeoModel;
 import anightdazingzoroark.riftlib.internalMessage.RiftLibApplyMessageEffect;
 import anightdazingzoroark.riftlib.model.AnimatedLocator;
+import anightdazingzoroark.riftlib.model.AnimatedGeoModel;
+import anightdazingzoroark.riftlib.model.ServerModelRegistry;
 import anightdazingzoroark.riftlib.molang.MolangParser;
 import anightdazingzoroark.riftlib.molang.MolangScope;
 import anightdazingzoroark.riftlib.molang.math.IValue;
@@ -70,6 +72,7 @@ public abstract class AbstractAnimationData<T, D extends AbstractAnimationData<T
     public AnimationTicker clientTicker;
     public boolean shouldPlayWhilePaused = false;
     private boolean serverSynced;
+    private boolean initialized;
 
     //time values meant for molang queries
     public double animTime;
@@ -90,6 +93,7 @@ public abstract class AbstractAnimationData<T, D extends AbstractAnimationData<T
         this.createMolangQueries();
         animatable.initializeAnimationData((D) this);
         this.initAnimationVariables();
+        this.initialized = true;
     }
 
     @NotNull
@@ -212,12 +216,20 @@ public abstract class AbstractAnimationData<T, D extends AbstractAnimationData<T
 
     @Nullable
     public AnimatedLocator getAnimatedLocator(@NotNull String name) {
+        this.ensureAnimatedObjects();
         return this.animatedLocators.get(name);
     }
 
     @NotNull
     public Map<String, AnimatedLocator> getAnimatedLocators() {
+        this.ensureAnimatedObjects();
         return this.animatedLocators;
+    }
+
+    private void ensureAnimatedObjects() {
+        if (!this.initialized || this.currentModel != null || this.animatable.getAnimationData() != this) return;
+        AnimatedGeoModel<IAnimatable<D>> model = ServerModelRegistry.getServerModel(this.animatable);
+        if (model != null) this.createAnimatedObjects(model.getModel(this.animatable));
     }
 
     public GeoModel getOrCreateModelCopy(String identifier, Supplier<GeoModel> modelSupplier) {

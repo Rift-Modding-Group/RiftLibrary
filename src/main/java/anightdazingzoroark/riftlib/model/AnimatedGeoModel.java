@@ -10,6 +10,7 @@ import anightdazingzoroark.riftlib.core.manager.AbstractAnimationData;
 import anightdazingzoroark.riftlib.internalMessage.RiftLibTickClientFromServer;
 import anightdazingzoroark.riftlib.proxy.ServerProxy;
 import net.minecraft.client.Minecraft;
+import net.minecraft.tileentity.TileEntity;
 import net.minecraftforge.common.MinecraftForge;
 import anightdazingzoroark.riftlib.animation.AnimationTicker;
 import anightdazingzoroark.riftlib.core.IAnimatableModel;
@@ -40,21 +41,30 @@ public abstract class AnimatedGeoModel<T extends IAnimatable<?>> extends GeoMode
 		this.animationProcessor = new AnimationProcessor();
 	}
 
+    /** Registers a server model on both physical sides during mod initialization. */
+    public static <A extends IAnimatable<?>> void registerServerModel(
+            @NotNull Class<A> animatableClass, @NotNull java.util.function.Supplier<? extends AnimatedGeoModel<A>> modelFactory
+    ) {
+        ServerModelRegistry.registerServerModel(animatableClass, modelFactory);
+    }
+
 	//-----client only stuff starts here-----
 	@SideOnly(Side.CLIENT)
 	@Override
 	public void setClientAnimations(T entity) {
 		// Each animation has it's own collection of animations (called the
 		// EntityAnimationManager), which allows for multiple independent animations
-		AbstractAnimationData<?, ?> animData = entity.getAnimationData();
+		AbstractAnimationData<?, ?> animData = this.getAnimationData(entity);
 
 		//helper flag for checking for server model
-		boolean hasServerModel = this.hasServerModel(entity) || animData.isServerSynced();
+		IAnimatable<?> animatable = animData.getAnimatable();
+        boolean registeredServerModel = ServerModelRegistry.hasServerModel(animatable);
+        boolean hasServerModel = registeredServerModel || animData.isServerSynced();
 		GeoModel model = this.getModel(entity);
 		List<IBone> modelRenderers = this.getModelRenderers(model);
 		this.createAndUpdateAnimatedLocators(entity);
 
-		if (this.hasServerModel(entity) && !animData.isServerSynced()) return;
+		if (registeredServerModel && !animData.isServerSynced()) return;
 
 		//if there is no server model, the client will be the main authority in
 		//ticking animations.
@@ -84,7 +94,7 @@ public abstract class AnimatedGeoModel<T extends IAnimatable<?>> extends GeoMode
 		//process animations
 		if (!modelRenderers.isEmpty()) {
 			this.animationProcessor.tickAnimation(
-					entity, modelRenderers, this.seekTime,
+					animatable, modelRenderers, this.seekTime,
 					this.shouldCrashOnMissing,
 					true
 			);
@@ -97,12 +107,6 @@ public abstract class AnimatedGeoModel<T extends IAnimatable<?>> extends GeoMode
 		T typedEntity = (T) entity;
 		this.setClientAnimations(typedEntity);
 		this.createAndUpdateAnimatedLocators(typedEntity);
-	}
-
-	//small but useful helper method
-	@SideOnly(Side.CLIENT)
-	private boolean hasServerModel(T animatable) {
-		return ServerModelRegistry.hasServerModel(animatable);
 	}
 
 	@SideOnly(Side.CLIENT)
@@ -170,21 +174,28 @@ public abstract class AnimatedGeoModel<T extends IAnimatable<?>> extends GeoMode
 	//-----server only stuff ends here-----
 
 	public void createAndUpdateAnimatedLocators(T entity) {
-		AbstractAnimationData<?, ?> animData = entity.getAnimationData();
+		AbstractAnimationData<?, ?> animData = this.getAnimationData(entity);
 		animData.createAnimatedObjects(this.getModel(entity));
 		animData.updateAnimatedLocators();
 	}
 
 	public GeoModel getModel(T object) {
-		AbstractAnimationData<?, ?> animData = object.getAnimationData();
+		AbstractAnimationData<?, ?> animData = this.getAnimationData(object);
 		String identifier = this.getModelIdentifier(object);
-		if (ServerModelRegistry.hasServerModel(object) || animData.isServerSynced()) {
+		if (animData.getHolder() instanceof TileEntity || ServerModelRegistry.hasServerModel(object) || animData.isServerSynced()) {
 			GeoModel model = this.getServerSyncedModel(animData, identifier);
 			if (model != this.currentModel) this.setCurrentModel(model);
 			return model;
 		}
 		return this.getModel(identifier);
 	}
+
+    private AbstractAnimationData<?, ?> getAnimationData(T object) {
+        if (object instanceof AnimatedBlockStateHolder holder
+                && holder.getTileEntity() instanceof IAnimatable<?> tile
+                && !ServerModelRegistry.hasServerModel(tile)) return tile.getAnimationData();
+        return object.getAnimationData();
+    }
 
 	@Override
 	public GeoModel getModel(@NotNull String identifier) {

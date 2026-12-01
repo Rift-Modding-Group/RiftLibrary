@@ -9,6 +9,7 @@ import net.minecraft.inventory.EntityEquipmentSlot;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.EnumHand;
+import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
 import org.jetbrains.annotations.NotNull;
@@ -25,6 +26,15 @@ public class AnimationDataResolver {
         return switch (targetType) {
             case "Entity" -> resolveEntity(world, nbtTagCompound.getInteger("EntityID"));
             case "Projectile" -> resolveEntity(world, nbtTagCompound.getInteger("ProjectileID"));
+            case "TileEntity" -> {
+                if (world.provider.getDimension() != nbtTagCompound.getInteger("Dimension")) yield null;
+                BlockPos pos = BlockPos.fromLong(nbtTagCompound.getLong("BlockPos"));
+                if (!world.isBlockLoaded(pos)) yield null;
+                TileEntity tile = world.getTileEntity(pos);
+                if (tile == null || tile.isInvalid() || !(tile instanceof IAnimatable<?> animatable)) yield null;
+                if (!nbtTagCompound.getString("TileEntity").equals(String.valueOf(TileEntity.getKey(tile.getClass())))) yield null;
+                yield animatable.getAnimationData();
+            }
             //case "Armor" -> resolveArmor(world, nbtTagCompound);
             //case "ItemStack" -> resolveItemStack(world, nbtTagCompound);
             default -> null;

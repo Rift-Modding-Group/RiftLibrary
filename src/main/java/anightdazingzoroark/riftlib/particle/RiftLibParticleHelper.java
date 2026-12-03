@@ -5,6 +5,7 @@ import anightdazingzoroark.riftlib.core.IAnimatable;
 import anightdazingzoroark.riftlib.internalMessage.RiftLibAttachedParticle;
 import anightdazingzoroark.riftlib.internalMessage.RiftLibCreateBuiltParticle;
 import anightdazingzoroark.riftlib.internalMessage.RiftLibCreateParticle;
+import anightdazingzoroark.riftlib.model.AnimatedLocator;
 import anightdazingzoroark.riftlib.proxy.ServerProxy;
 import anightdazingzoroark.riftlib.resource.client.RiftLibCacheClient;
 import anightdazingzoroark.riftlib.resource.server.RiftLibCacheServer;
@@ -110,7 +111,8 @@ public class RiftLibParticleHelper {
         validateVariableArray(variables);
         if (entity.world.isRemote) RiftLibMod.PROXY.spawnParticle(name, locatorName, entity, variables);
         else ServerProxy.MESSAGE_WRAPPER.sendToAllTracking(
-                new RiftLibAttachedParticle(entity, name, locatorName, variables), entity);
+                new RiftLibAttachedParticle(entity, name, locatorName, variables), entity
+        );
     }
 
     /**
@@ -137,6 +139,51 @@ public class RiftLibParticleHelper {
         if (entity.world.isRemote) RiftLibMod.PROXY.killParticle(entity, name, locatorName);
         else ServerProxy.MESSAGE_WRAPPER.sendToAllTracking(
                 RiftLibAttachedParticle.forRemoval(entity, name, locatorName), entity);
+    }
+
+    public static <T extends Entity & IAnimatable<?>> void createParticleByTag(
+            @NotNull String name, @NotNull String locatorTagName, @NotNull T entity,
+            @NotNull String... variables
+    ) {
+        validateVariableArray(variables);
+
+        List<AnimatedLocator> animatedLocators = entity.getAnimationData().getAnimatedLocatorsByTag().get(locatorTagName);
+        for (AnimatedLocator animatedLocator : animatedLocators) {
+            String locatorName = animatedLocator.getName();
+            if (entity.world.isRemote) RiftLibMod.PROXY.spawnParticle(name, locatorName, entity, variables);
+            else ServerProxy.MESSAGE_WRAPPER.sendToAllTracking(
+                    new RiftLibAttachedParticle(entity, name, locatorName, variables), entity
+            );
+        }
+    }
+
+    public static <T extends Entity & IAnimatable<?>> void createParticleByTag(
+            @NotNull ParticleBuilder builder, @NotNull String locatorTagName, @NotNull T entity,
+            @NotNull String... variables
+    ) {
+        validateVariableArray(variables);
+
+        List<AnimatedLocator> animatedLocators = entity.getAnimationData().getAnimatedLocatorsByTag().get(locatorTagName);
+        for (AnimatedLocator animatedLocator : animatedLocators) {
+            String locatorName = animatedLocator.getName();
+            if (entity.world.isRemote) RiftLibMod.PROXY.spawnParticle(builder, locatorName, entity, variables);
+            else ServerProxy.MESSAGE_WRAPPER.sendToAllTracking(
+                    new RiftLibAttachedParticle(entity, builder, locatorName, variables), entity
+            );
+        }
+    }
+
+    public static <T extends Entity & IAnimatable<?>> void killParticleByTag(
+            @NotNull T entity, @NotNull String name, @NotNull String locatorTagName
+    ) {
+        List<AnimatedLocator> animatedLocators = entity.getAnimationData().getAnimatedLocatorsByTag().get(locatorTagName);
+        for (AnimatedLocator animatedLocator : animatedLocators) {
+            String locatorName = animatedLocator.getName();
+            if (entity.world.isRemote) RiftLibMod.PROXY.killParticle(entity, name, locatorName);
+            else ServerProxy.MESSAGE_WRAPPER.sendToAllTracking(
+                    RiftLibAttachedParticle.forRemoval(entity, name, locatorName), entity
+            );
+        }
     }
 
     //-----misc-----

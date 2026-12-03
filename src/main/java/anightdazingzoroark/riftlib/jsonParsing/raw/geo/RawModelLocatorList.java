@@ -1,10 +1,10 @@
 package anightdazingzoroark.riftlib.jsonParsing.raw.geo;
 
 import com.google.gson.*;
+import org.jetbrains.annotations.NotNull;
 
 import java.lang.reflect.Type;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
@@ -15,6 +15,8 @@ public class RawModelLocatorList {
         public String name;
         public double[] offset = new double[]{0, 0, 0};
         public double[] rotation = new double[]{0, 0, 0};
+        @NotNull
+        public String[] tags = {};
     }
 
     public static class Deserialize implements JsonDeserializer<RawModelLocatorList> {
@@ -43,6 +45,10 @@ public class RawModelLocatorList {
 
                     if (object.has("rotation")) {
                         rawModelLocator.rotation = context.deserialize(object.get("rotation"), double[].class);
+                    }
+
+                    if (object.has("tags") && !object.get("tags").isJsonNull()) {
+                        rawModelLocator.tags = context.deserialize(object.get("tags"), String[].class);
                     }
                 }
                 else throw new JsonParseException("Unexpected type for "+entry.getKey()+": " + json.toString());

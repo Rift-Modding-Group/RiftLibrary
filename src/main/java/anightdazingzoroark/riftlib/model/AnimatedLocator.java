@@ -59,6 +59,11 @@ public class AnimatedLocator {
         return this.locator.name;
     }
 
+    @NotNull
+    public String[] getTags() {
+        return this.locator.tags;
+    }
+
     //-----model space stuff starts here-----
     @NotNull
     public Vec3d getModelSpacePosition() {

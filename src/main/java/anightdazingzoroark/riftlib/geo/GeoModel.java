@@ -74,6 +74,7 @@ public class GeoModel {
 		if (rawBone.locators != null && !rawBone.locators.list.isEmpty()) {
 			for (RawModelLocatorList.RawModelLocator rawLocator : rawBone.locators.list) {
 				GeoLocator toAdd = new GeoLocator(geoBone, rawLocator.name);
+				toAdd.tags = rawLocator.tags;
 
 				//---add to bone---
 				toAdd.getPosition().set(

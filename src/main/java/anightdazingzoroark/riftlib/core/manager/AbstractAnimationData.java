@@ -29,7 +29,9 @@ import org.apache.commons.lang3.tuple.Pair;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiFunction;
@@ -60,6 +62,8 @@ public abstract class AbstractAnimationData<T, D extends AbstractAnimationData<T
     protected final Map<String, MolangFunction> molangQueries = new HashMap<>();
     @NotNull
     protected final Map<String, AnimatedLocator> animatedLocators = new HashMap<>();
+    @NotNull
+    private Map<String, List<AnimatedLocator>> animatedLocatorsByTag = new HashMap<>();
     private int animatedLocatorTicker;
     @NotNull
     private final MolangParser parser;
@@ -187,10 +191,18 @@ public abstract class AbstractAnimationData<T, D extends AbstractAnimationData<T
         //update animated locators based on the model
         if (this.currentModel != model) {
             this.animatedLocators.clear();
+            this.animatedLocatorsByTag.clear();
 
             for (GeoLocator locator : model.getAllLocators()) {
                 if (locator == null) continue;
                 this.animatedLocators.put(locator.getName(), new AnimatedLocator(locator, this));
+            }
+
+            for (AnimatedLocator locator : this.animatedLocators.values()) {
+                for (String tag : locator.getTags()) {
+                    List<AnimatedLocator> taggedLocators = this.animatedLocatorsByTag.computeIfAbsent(tag, key -> new ArrayList<>());
+                    if (!taggedLocators.contains(locator)) taggedLocators.add(locator);
+                }
             }
 
             this.currentModel = model;
@@ -224,6 +236,12 @@ public abstract class AbstractAnimationData<T, D extends AbstractAnimationData<T
     public Map<String, AnimatedLocator> getAnimatedLocators() {
         this.ensureAnimatedObjects();
         return this.animatedLocators;
+    }
+
+    @NotNull
+    public Map<String, List<AnimatedLocator>> getAnimatedLocatorsByTag() {
+        this.ensureAnimatedObjects();
+        return this.animatedLocatorsByTag;
     }
 
     private void ensureAnimatedObjects() {

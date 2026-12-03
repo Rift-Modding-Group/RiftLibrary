@@ -14,6 +14,8 @@ public class GeoLocator implements IBone {
     public final GeoBone parent;
     @NotNull
     public final String name;
+    @NotNull
+    public String[] tags = {};
     private BoneSnapshot initialSnapshot;
     @NotNull
     private final Vector3f position = new Vector3f();

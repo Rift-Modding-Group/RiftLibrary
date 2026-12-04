@@ -34,6 +34,7 @@ public class RiftLibRayBuilder {
 
     private boolean segmentsFollowParentDirection;
     private boolean onlyOneSegment;
+    private boolean canPhaseThroughSolids;
 
     @NotNull
     private Supplier<RiftLibRayMotionShape> movementShape = () -> new RiftLibRayStraightMotionShape(1D);
@@ -226,6 +227,20 @@ public class RiftLibRayBuilder {
 
     public boolean getOnlyOneSegment() {
         return this.onlyOneSegment;
+    }
+
+    /**
+     * Let moving rays and expanding impacts pass through solid blocks without
+     * breaking them. Solid blocks do not trigger a motion ray's impact phase.
+     */
+    @NotNull
+    public RiftLibRayBuilder setCanPhaseThroughSolids() {
+        this.canPhaseThroughSolids = true;
+        return this;
+    }
+
+    public boolean getCanPhaseThroughSolids() {
+        return this.canPhaseThroughSolids;
     }
 
     /**

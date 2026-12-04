@@ -317,7 +317,7 @@ public class RiftLibRaySegment {
             this.poseUp = impactPoseUp.normalize();
             this.hitFace = impactFace;
             this.cachedImpactBasis = this.impactBasis();
-            if (impactFace != null) {
+            if (impactFace != null && !this.builder.getCanPhaseThroughSolids()) {
                 this.impactSurfaceNormal = RiftLibRayGeometry.facingVector(impactFace);
                 Vec3d hitBlockCenter = new Vec3d(
                         impactBlock.getX() + 0.5D,
@@ -493,6 +493,7 @@ public class RiftLibRaySegment {
     //-----impact phase stuff ends here-----
 
     private void tryBreakBlock(@NotNull BlockPos pos) {
+        if (this.builder.getCanPhaseThroughSolids()) return;
         World world = this.world();
         IBlockState state = world.getBlockState(pos);
         if (world.isRemote || state.getMaterial() == Material.AIR || state.getMaterial() == Material.FIRE) return;
@@ -556,6 +557,7 @@ public class RiftLibRaySegment {
     }
 
     private boolean isPassable(@NotNull BlockPos pos) {
+        if (this.builder.getCanPhaseThroughSolids()) return true;
         IBlockState state = this.world().getBlockState(pos);
         return this.world().isAirBlock(pos)
                 || state.getMaterial() == Material.FIRE

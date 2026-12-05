@@ -1,6 +1,7 @@
 package anightdazingzoroark.riftlib.geo;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -45,6 +46,7 @@ public class GeoModel {
 	private GeoBone constructBone(@NotNull RawModelBoneGroup bone, @Nullable GeoBone parentBone) {
 		RawGeoModel.RawModelBone rawBone = bone.selfBone;
 		GeoBone geoBone = new GeoBone(parentBone, rawBone.name);
+		geoBone.tags = rawBone.tags == null ? new String[0] : rawBone.tags.clone();
 		this.allBones.put(geoBone.getName(), geoBone);
 
 		Vector3f rotation = VectorUtils.convertDoubleToFloat(VectorUtils.fromArray(rawBone.rotation));
@@ -161,6 +163,13 @@ public class GeoModel {
 	@NotNull
 	public Map<String, GeoBone> getAllBones() {
 		return Map.copyOf(this.allBones);
+	}
+
+	@NotNull
+	public List<GeoBone> getBonesByTag(@NotNull String tag) {
+		return this.allBones.values().stream()
+				.filter(bone -> Arrays.asList(bone.getTags()).contains(tag))
+				.toList();
 	}
 
 	@NotNull

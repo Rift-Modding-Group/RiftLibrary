@@ -97,4 +97,10 @@ public class GeoLocator implements IBone {
     public String getName() {
         return this.name;
     }
+
+    @Override
+    @NotNull
+    public String[] getTags() {
+        return this.tags;
+    }
 }

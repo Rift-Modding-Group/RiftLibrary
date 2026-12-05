@@ -16,6 +16,8 @@ public class GeoBone implements IBone {
 	public final GeoBone parent;
 	@NotNull
 	private final String name;
+	@NotNull
+	public String[] tags = {};
 
 	public final List<GeoBone> childBones = new ArrayList<>();
 	public final List<GeoCube> childCubes = new ArrayList<>();
@@ -61,6 +63,12 @@ public class GeoBone implements IBone {
 	@NonNull
 	public String getName() {
 		return this.name;
+	}
+
+	@Override
+	@NotNull
+	public String[] getTags() {
+		return this.tags;
 	}
 
 	// Boilerplate code incoming

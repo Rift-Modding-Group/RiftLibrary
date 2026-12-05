@@ -7,6 +7,8 @@ import anightdazingzoroark.riftlib.core.processor.IBone;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.List;
+
 public interface IAnimatableModel<E> {
 	void setClientAnimations(E entity);
 
@@ -24,5 +26,13 @@ public interface IAnimatableModel<E> {
 	default IBone getBone(String boneName) {
 		RiftLib.LOGGER.warn("Cannot find bone {}.", boneName);
 		return null;
+	}
+
+	/**
+	 * Gets bones carrying the exact tag, or an empty list when none match.
+	 * */
+	@NotNull
+	default List<IBone> getBonesByTag(@NotNull String tag) {
+		return List.of();
 	}
 }

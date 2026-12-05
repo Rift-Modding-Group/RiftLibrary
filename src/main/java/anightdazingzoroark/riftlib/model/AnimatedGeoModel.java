@@ -240,6 +240,13 @@ public abstract class AnimatedGeoModel<T extends IAnimatable<?>> extends GeoMode
 		return null;
 	}
 
+	@Override
+	@NotNull
+	public List<IBone> getBonesByTag(@NotNull String tag) {
+		if (this.currentModel == null) return List.of();
+		return List.copyOf(this.currentModel.getBonesByTag(tag));
+	}
+
 	private void setCurrentModel(GeoModel model) {
 		this.getModelRenderers(model);
 		this.currentModel = model;

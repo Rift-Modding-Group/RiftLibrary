@@ -44,6 +44,9 @@ public class RawGeoModel {
         @SerializedName("parent")
         public String parent;
 
+        @SerializedName("tags")
+        public String[] tags = {};
+
         @SerializedName("pivot")
         public double[] pivot = new double[]{0, 0, 0};
 

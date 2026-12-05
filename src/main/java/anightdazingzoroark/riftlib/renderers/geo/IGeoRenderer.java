@@ -11,6 +11,7 @@ import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL14;
 import org.joml.Quaternionf;
+import org.jetbrains.annotations.Nullable;
 
 import net.minecraft.client.renderer.BufferBuilder;
 import net.minecraft.client.renderer.GlStateManager;
@@ -71,12 +72,12 @@ public interface IGeoRenderer<T> {
 			GlStateManager.depthFunc(GL11.GL_LEQUAL);
 			GlStateManager.depthMask(true);
 			GlStateManager.alphaFunc(GL11.GL_GEQUAL, alpha);
-			this.renderModelPass(model, red, green, blue, alpha);
+			BufferBuilder.State vertices = this.renderModelPass(model, red, green, blue, alpha, null);
 
 			// Fill nonzero translucent texels without blending so their alpha acts as emission data instead of opacity.
 			GlStateManager.depthFunc(GL11.GL_LESS);
 			GlStateManager.alphaFunc(GL11.GL_GREATER, 0f);
-			this.renderModelPass(model, red, green, blue, alpha);
+			this.renderModelPass(model, red, green, blue, alpha, vertices);
 
 			// Add full-bright color only where the translucent base pass wrote depth.
 			GlStateManager.enableBlend();
@@ -91,7 +92,7 @@ public interface IGeoRenderer<T> {
 			GlStateManager.alphaFunc(GL11.GL_LESS, alpha);
 			GlStateManager.disableLighting();
 			OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, 240f, 240f);
-			this.renderModelPass(model, red, green, blue, alpha);
+			this.renderModelPass(model, red, green, blue, alpha, vertices);
 
 			OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, previousBrightnessX, previousBrightnessY);
 			GlStateManager.alphaFunc(previousAlphaFunction, previousAlphaReference);
@@ -112,20 +113,26 @@ public interface IGeoRenderer<T> {
 			if (blendWasEnabled) GlStateManager.enableBlend();
 			else GlStateManager.disableBlend();
 		}
-		else this.renderModelPass(model, red, green, blue, alpha);
+		else this.renderModelPass(model, red, green, blue, alpha, null);
 	}
 
-	private void renderModelPass(GeoModel model, float red, float green, float blue, float alpha) {
+	@Nullable
+	private BufferBuilder.State renderModelPass(GeoModel model, float red, float green, float blue, float alpha,
+			@Nullable BufferBuilder.State vertices) {
 		BufferBuilder builder = Tessellator.getInstance().getBuffer();
-
 		builder.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_TEX_COLOR_NORMAL);
 
-		// Render all top level bones
-		for (GeoBone group : model.getTopLevelBones()) {
-			this.renderRecursively(builder, group, red, green, blue, alpha);
+		if (vertices == null) {
+			for (GeoBone group : model.getTopLevelBones()) {
+				this.renderRecursively(builder, group, red, green, blue, alpha);
+			}
+			// Glow passes share the same pose and vertex colors. Transform the model only once per render.
+			if (this.makeTranslucencyGlow()) vertices = builder.getVertexState();
 		}
+		else builder.setVertexState(vertices);
 
 		Tessellator.getInstance().draw();
+		return vertices;
 	}
 
 	default void renderRecursively(BufferBuilder builder, GeoBone bone, float red, float green, float blue, float alpha) {

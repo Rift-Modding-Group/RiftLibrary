@@ -39,4 +39,9 @@ public interface IBone {
 	}
 
 	String getName();
+
+	@NotNull
+	default String[] getTags() {
+		return new String[0];
+	}
 }

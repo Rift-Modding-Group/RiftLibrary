@@ -34,6 +34,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
+import javax.vecmath.Vector3f;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -288,25 +289,13 @@ public class AnimationController<A extends IAnimatable<D>, D extends AbstractAni
             Set<String> positionBones = new HashSet<>();
             Set<String> scaleBones = new HashSet<>();
 
-            Set<String> fadingRotationBones = new HashSet<>();
-            Set<String> fadingPositionBones = new HashSet<>();
-            Set<String> fadingScaleBones = new HashSet<>();
-            for (SingleAnimationRuntime<?, ?> runtime : this.activeAnimationRuntimes.values()) {
-                if (!runtime.fadingOut || runtime.currentAnimation == null) continue;
-                for (BoneAnimation bone : runtime.currentAnimation.boneAnimations) {
-                    if (!bone.rotationKeyFrames.isEmpty()) fadingRotationBones.add(bone.boneName);
-                    if (!bone.positionKeyFrames.isEmpty()) fadingPositionBones.add(bone.boneName);
-                    if (!bone.scaleKeyFrames.isEmpty()) fadingScaleBones.add(bone.boneName);
-                }
-            }
-
             List<String> runtimesToRemove = new ArrayList<>();
             for (Map.Entry<String, SingleAnimationRuntime<?, ?>> runtimeEntry : this.activeAnimationRuntimes.entrySet()) {
                 SingleAnimationRuntime<?, ?> runtime = runtimeEntry.getValue();
                 runtime.isJustStarting = this.isJustStarting;
                 runtime.animationSpeed = this.animationSpeed;
-                runtime.process(tick, modelRendererList, boneSnapshotCollection, crashWhenCantFindBone,
-                        fadingRotationBones, fadingPositionBones, fadingScaleBones);
+                runtime.process(tick, modelRendererList, crashWhenCantFindBone);
+                BoneAnimationValuesList runtimeValues = new BoneAnimationValuesList();
 
                 for (BoneAnimationQueue boneAnimation : runtime.getBoneAnimationQueues().values()) {
                     IBone bone = boneAnimation.bone;
@@ -329,12 +318,14 @@ public class AnimationController<A extends IAnimatable<D>, D extends AbstractAni
                             rotationEasingType = runtime.transitionEasingType;
                         }
                         rotationBones.add(bone.getName());
-                        animationValues.addRotations(
+                        runtimeValues.addRotations(
                                 bone.getName(),
                                 MathUtil.lerpValues(rXPoint, rotationEasingType, this.customEasingMethod),
                                 MathUtil.lerpValues(rYPoint, rotationEasingType, this.customEasingMethod),
                                 MathUtil.lerpValues(rZPoint, rotationEasingType, this.customEasingMethod)
                         );
+                        float[] rotation = runtimeValues.getRotations(bone.getName());
+                        animationValues.addRotations(bone.getName(), rotation[0], rotation[1], rotation[2]);
                     }
 
                     if (pXPoint != null && pYPoint != null && pZPoint != null) {
@@ -343,12 +334,14 @@ public class AnimationController<A extends IAnimatable<D>, D extends AbstractAni
                             positionEasingType = runtime.transitionEasingType;
                         }
                         positionBones.add(bone.getName());
-                        animationValues.addPositions(
+                        runtimeValues.addPositions(
                                 bone.getName(),
                                 MathUtil.lerpValues(pXPoint, positionEasingType, this.customEasingMethod),
                                 MathUtil.lerpValues(pYPoint, positionEasingType, this.customEasingMethod),
                                 MathUtil.lerpValues(pZPoint, positionEasingType, this.customEasingMethod)
                         );
+                        float[] position = runtimeValues.getPositions(bone.getName());
+                        animationValues.addPositions(bone.getName(), position[0], position[1], position[2]);
                     }
 
                     if (sXPoint != null && sYPoint != null && sZPoint != null) {
@@ -357,14 +350,18 @@ public class AnimationController<A extends IAnimatable<D>, D extends AbstractAni
                             scaleEasingType = runtime.transitionEasingType;
                         }
                         scaleBones.add(bone.getName());
-                        animationValues.addScales(
+                        runtimeValues.addScales(
                                 bone.getName(),
                                 MathUtil.lerpValues(sXPoint, scaleEasingType, this.customEasingMethod),
                                 MathUtil.lerpValues(sYPoint, scaleEasingType, this.customEasingMethod),
                                 MathUtil.lerpValues(sZPoint, scaleEasingType, this.customEasingMethod)
                         );
+                        float[] scale = runtimeValues.getScales(bone.getName());
+                        animationValues.addScales(bone.getName(), scale[0], scale[1], scale[2]);
                     }
                 }
+
+                runtime.previousValues = runtimeValues;
 
                 this.particleEvents.addAll(runtime.drainParticleEvents());
                 this.soundEvents.addAll(runtime.drainSoundEvents());
@@ -572,6 +569,9 @@ public class AnimationController<A extends IAnimatable<D>, D extends AbstractAni
         private final List<EventKeyFrame.SoundEventKeyFrame> pendingSoundEvents = new ArrayList<>();
         private final List<EventKeyFrame.CustomInstructionKeyFrame> pendingCustomInstructionEvents = new ArrayList<>();
         private final Map<String, BoneSnapshot> fadeOutSnapshots = new HashMap<>();
+        // Transitions must use this animation's contribution, never the combined model pose.
+        @NotNull
+        private BoneAnimationValuesList previousValues = new BoneAnimationValuesList();
 
         private final A animatable;
         private final String animationName;
@@ -693,12 +693,7 @@ public class AnimationController<A extends IAnimatable<D>, D extends AbstractAni
             this.needsAnimationRestart = false;
         }
 
-        private void process(
-                double tick, List<IBone> modelRendererList,
-                Map<String, Pair<IBone, BoneSnapshot>> boneSnapshotCollection,
-                boolean crashWhenCantFindBone, Set<String> fadingRotationBones,
-                Set<String> fadingPositionBones, Set<String> fadingScaleBones
-        ) {
+        private void process(double tick, List<IBone> modelRendererList, boolean crashWhenCantFindBone) {
             double deltaTime = this.lastFrameTick >= 0 ? tick - this.lastFrameTick : 0;
             this.lastFrameTick = tick;
 
@@ -741,7 +736,7 @@ public class AnimationController<A extends IAnimatable<D>, D extends AbstractAni
                 this.justStopped = true;
             }
             else if (this.fadingOut) {
-                this.processFadeOut(tick, boneSnapshotCollection, modelRendererList, crashWhenCantFindBone);
+                this.processFadeOut(tick, modelRendererList, crashWhenCantFindBone);
             }
             else {
                 if (this.justStartedTransition && (this.shouldResetTick || this.justStopped)) {
@@ -764,7 +759,7 @@ public class AnimationController<A extends IAnimatable<D>, D extends AbstractAni
                         this.justStartedTransition = false;
                         this.currentAnimation = this.animationQueue.poll();
                         this.resetEventKeyFrames();
-                        this.saveSnapshotsForAnimation(this.currentAnimation, boneSnapshotCollection, this.boneSnapshots);
+                        this.saveSnapshotsForAnimation(this.currentAnimation, modelRendererList, this.boneSnapshots);
                     }
                     if (this.currentAnimation != null) {
                         double transitionResolvedTick = this.resolveAnimTick(tick);
@@ -795,17 +790,17 @@ public class AnimationController<A extends IAnimatable<D>, D extends AbstractAni
 
                                 boneAnimationQueue.rotationXQueue.add(new AnimationPoint(null, tick, this.transitionLengthTicks,
                                         MathUtil.getNearestEquivalentAngle(
-                                                fadingRotationBones.contains(boneAnimation.boneName) ? 0D : boneSnapshot.getRotation().x - initialSnapshot.getRotation().x,
+                                                boneSnapshot.getRotation().x - initialSnapshot.getRotation().x,
                                                 xPoint.animationStartValue),
                                         xPoint.animationStartValue));
                                 boneAnimationQueue.rotationYQueue.add(new AnimationPoint(null, tick, this.transitionLengthTicks,
                                         MathUtil.getNearestEquivalentAngle(
-                                                fadingRotationBones.contains(boneAnimation.boneName) ? 0D : boneSnapshot.getRotation().y - initialSnapshot.getRotation().y,
+                                                boneSnapshot.getRotation().y - initialSnapshot.getRotation().y,
                                                 yPoint.animationStartValue),
                                         yPoint.animationStartValue));
                                 boneAnimationQueue.rotationZQueue.add(new AnimationPoint(null, tick, this.transitionLengthTicks,
                                         MathUtil.getNearestEquivalentAngle(
-                                                fadingRotationBones.contains(boneAnimation.boneName) ? 0D : boneSnapshot.getRotation().z - initialSnapshot.getRotation().z,
+                                                boneSnapshot.getRotation().z - initialSnapshot.getRotation().z,
                                                 zPoint.animationStartValue),
                                         zPoint.animationStartValue));
                             }
@@ -816,11 +811,11 @@ public class AnimationController<A extends IAnimatable<D>, D extends AbstractAni
                                 AnimationPoint zPoint = positionKeyFrames.getAnimationPointAtTick(data, transitionResolvedTick, Axis.Z);
 
                                 boneAnimationQueue.positionXQueue.add(new AnimationPoint(null, tick, this.transitionLengthTicks,
-                                        fadingPositionBones.contains(boneAnimation.boneName) ? 0D : boneSnapshot.getPosition().x, xPoint.animationStartValue));
+                                        boneSnapshot.getPosition().x, xPoint.animationStartValue));
                                 boneAnimationQueue.positionYQueue.add(new AnimationPoint(null, tick, this.transitionLengthTicks,
-                                        fadingPositionBones.contains(boneAnimation.boneName) ? 0D : boneSnapshot.getPosition().y, yPoint.animationStartValue));
+                                        boneSnapshot.getPosition().y, yPoint.animationStartValue));
                                 boneAnimationQueue.positionZQueue.add(new AnimationPoint(null, tick, this.transitionLengthTicks,
-                                        fadingPositionBones.contains(boneAnimation.boneName) ? 0D : boneSnapshot.getPosition().z, zPoint.animationStartValue));
+                                        boneSnapshot.getPosition().z, zPoint.animationStartValue));
                             }
 
                             if (!scaleKeyFrames.isEmpty()) {
@@ -829,11 +824,11 @@ public class AnimationController<A extends IAnimatable<D>, D extends AbstractAni
                                 AnimationPoint zPoint = scaleKeyFrames.getAnimationPointAtTick(data, transitionResolvedTick, Axis.Z);
 
                                 boneAnimationQueue.scaleXQueue.add(new AnimationPoint(null, tick, this.transitionLengthTicks,
-                                        fadingScaleBones.contains(boneAnimation.boneName) ? 1D : boneSnapshot.getScale().x, xPoint.animationStartValue));
+                                        boneSnapshot.getScale().x, xPoint.animationStartValue));
                                 boneAnimationQueue.scaleYQueue.add(new AnimationPoint(null, tick, this.transitionLengthTicks,
-                                        fadingScaleBones.contains(boneAnimation.boneName) ? 1D : boneSnapshot.getScale().y, yPoint.animationStartValue));
+                                        boneSnapshot.getScale().y, yPoint.animationStartValue));
                                 boneAnimationQueue.scaleZQueue.add(new AnimationPoint(null, tick, this.transitionLengthTicks,
-                                        fadingScaleBones.contains(boneAnimation.boneName) ? 1D : boneSnapshot.getScale().z, zPoint.animationStartValue));
+                                        boneSnapshot.getScale().z, zPoint.animationStartValue));
                             }
                         }
                     }
@@ -847,12 +842,11 @@ public class AnimationController<A extends IAnimatable<D>, D extends AbstractAni
         }
 
         private void processFadeOut(
-                double tick, Map<String, Pair<IBone, BoneSnapshot>> boneSnapshotCollection,
-                List<IBone> modelRendererList, boolean crashWhenCantFindBone
+                double tick, List<IBone> modelRendererList, boolean crashWhenCantFindBone
         ) {
             if (!this.fadeOutInitialized) {
                 this.fadeOutSnapshots.clear();
-                this.saveSnapshotsForAnimation(this.currentAnimation, boneSnapshotCollection, this.fadeOutSnapshots);
+                this.saveSnapshotsForAnimation(this.currentAnimation, modelRendererList, this.fadeOutSnapshots);
                 this.fadeOutInitialized = true;
             }
 
@@ -873,26 +867,32 @@ public class AnimationController<A extends IAnimatable<D>, D extends AbstractAni
 
                     BoneSnapshot initialSnapshot = first.get().getInitialSnapshot();
 
-                    boneAnimationQueue.rotationXQueue.add(new AnimationPoint(null, transitionTick, this.transitionLengthTicks,
-                            MathUtil.getNearestEquivalentAngle(boneSnapshot.getRotation().x - initialSnapshot.getRotation().x, 0D), 0D));
-                    boneAnimationQueue.rotationYQueue.add(new AnimationPoint(null, transitionTick, this.transitionLengthTicks,
-                            MathUtil.getNearestEquivalentAngle(boneSnapshot.getRotation().y - initialSnapshot.getRotation().y, 0D), 0D));
-                    boneAnimationQueue.rotationZQueue.add(new AnimationPoint(null, transitionTick, this.transitionLengthTicks,
-                            MathUtil.getNearestEquivalentAngle(boneSnapshot.getRotation().z - initialSnapshot.getRotation().z, 0D), 0D));
+                    if (!boneAnimation.rotationKeyFrames.isEmpty()) {
+                        boneAnimationQueue.rotationXQueue.add(new AnimationPoint(null, transitionTick, this.transitionLengthTicks,
+                                MathUtil.getNearestEquivalentAngle(boneSnapshot.getRotation().x - initialSnapshot.getRotation().x, 0D), 0D));
+                        boneAnimationQueue.rotationYQueue.add(new AnimationPoint(null, transitionTick, this.transitionLengthTicks,
+                                MathUtil.getNearestEquivalentAngle(boneSnapshot.getRotation().y - initialSnapshot.getRotation().y, 0D), 0D));
+                        boneAnimationQueue.rotationZQueue.add(new AnimationPoint(null, transitionTick, this.transitionLengthTicks,
+                                MathUtil.getNearestEquivalentAngle(boneSnapshot.getRotation().z - initialSnapshot.getRotation().z, 0D), 0D));
+                    }
 
-                    boneAnimationQueue.positionXQueue.add(new AnimationPoint(null, transitionTick, this.transitionLengthTicks,
-                            boneSnapshot.getPosition().x, 0));
-                    boneAnimationQueue.positionYQueue.add(new AnimationPoint(null, transitionTick, this.transitionLengthTicks,
-                            boneSnapshot.getPosition().y, 0));
-                    boneAnimationQueue.positionZQueue.add(new AnimationPoint(null, transitionTick, this.transitionLengthTicks,
-                            boneSnapshot.getPosition().z, 0));
+                    if (!boneAnimation.positionKeyFrames.isEmpty()) {
+                        boneAnimationQueue.positionXQueue.add(new AnimationPoint(null, transitionTick, this.transitionLengthTicks,
+                                boneSnapshot.getPosition().x, 0));
+                        boneAnimationQueue.positionYQueue.add(new AnimationPoint(null, transitionTick, this.transitionLengthTicks,
+                                boneSnapshot.getPosition().y, 0));
+                        boneAnimationQueue.positionZQueue.add(new AnimationPoint(null, transitionTick, this.transitionLengthTicks,
+                                boneSnapshot.getPosition().z, 0));
+                    }
 
-                    boneAnimationQueue.scaleXQueue.add(new AnimationPoint(null, transitionTick, this.transitionLengthTicks,
-                            boneSnapshot.getScale().x, 1));
-                    boneAnimationQueue.scaleYQueue.add(new AnimationPoint(null, transitionTick, this.transitionLengthTicks,
-                            boneSnapshot.getScale().y, 1));
-                    boneAnimationQueue.scaleZQueue.add(new AnimationPoint(null, transitionTick, this.transitionLengthTicks,
-                            boneSnapshot.getScale().z, 1));
+                    if (!boneAnimation.scaleKeyFrames.isEmpty()) {
+                        boneAnimationQueue.scaleXQueue.add(new AnimationPoint(null, transitionTick, this.transitionLengthTicks,
+                                boneSnapshot.getScale().x, 1));
+                        boneAnimationQueue.scaleYQueue.add(new AnimationPoint(null, transitionTick, this.transitionLengthTicks,
+                                boneSnapshot.getScale().y, 1));
+                        boneAnimationQueue.scaleZQueue.add(new AnimationPoint(null, transitionTick, this.transitionLengthTicks,
+                                boneSnapshot.getScale().z, 1));
+                    }
                 }
             }
 
@@ -909,16 +909,19 @@ public class AnimationController<A extends IAnimatable<D>, D extends AbstractAni
         }
 
         private void saveSnapshotsForAnimation(
-                Animation animation,
-                Map<String, Pair<IBone, BoneSnapshot>> boneSnapshotCollection,
-                Map<String, BoneSnapshot> targetSnapshots
+                @Nullable Animation animation, @NotNull List<IBone> modelRendererList,
+                @NotNull Map<String, BoneSnapshot> targetSnapshots
         ) {
-            for (Pair<IBone, BoneSnapshot> snapshot : boneSnapshotCollection.values()) {
-                if (animation != null && animation.boneAnimations != null) {
-                    if (animation.boneAnimations.stream().anyMatch(x -> x.boneName.equals(snapshot.getLeft().getName()))) {
-                        targetSnapshots.put(snapshot.getLeft().getName(), new BoneSnapshot(snapshot.getRight()));
-                    }
-                }
+            if (animation == null) return;
+            for (IBone bone : modelRendererList) {
+                if (animation.boneAnimations.stream().noneMatch(entry -> entry.boneName.equals(bone.getName()))) continue;
+
+                BoneSnapshot snapshot = new BoneSnapshot(bone.getInitialSnapshot());
+                float[] rotation = this.previousValues.getRotations(bone.getName());
+                snapshot.getRotation().add(new Vector3f(rotation));
+                snapshot.getPosition().set(this.previousValues.getPositions(bone.getName()));
+                snapshot.getScale().set(this.previousValues.getScales(bone.getName()));
+                targetSnapshots.put(bone.getName(), snapshot);
             }
         }
 

@@ -1,6 +1,7 @@
 package anightdazingzoroark.riftlib.core.manager;
 
 import anightdazingzoroark.riftlib.core.IAnimatable;
+import anightdazingzoroark.riftlib.molang.MolangParser;
 import anightdazingzoroark.riftlib.molang.utils.Interpolations;
 import anightdazingzoroark.riftlib.util.MiscUtils;
 import anightdazingzoroark.riftlib.util.MolangUtils;
@@ -24,6 +25,10 @@ public abstract class AbstractAnimationDataEntity<T extends Entity, D extends Ab
 
     public AbstractAnimationDataEntity(@NonNull T holder, @NotNull IAnimatable<D> animatable) {
         super(holder, animatable);
+    }
+
+    protected AbstractAnimationDataEntity(@NotNull T holder, @NotNull IAnimatable<D> animatable, @NotNull MolangParser parser) {
+        super(holder, animatable, parser);
     }
 
     @Override

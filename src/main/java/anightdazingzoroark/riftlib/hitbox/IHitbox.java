@@ -1,6 +1,8 @@
 package anightdazingzoroark.riftlib.hitbox;
 
 import anightdazingzoroark.riftlib.model.AnimatedBoundingBox;
+import anightdazingzoroark.riftlib.core.IAnimatable;
+import anightdazingzoroark.riftlib.core.manager.AbstractAnimationDataAdvancedEntity;
 import anightdazingzoroark.riftlib.util.QuaternionUtils;
 import anightdazingzoroark.riftlib.util.VectorUtils;
 import net.minecraft.entity.Entity;
@@ -11,7 +13,7 @@ import org.joml.Quaternionf;
 /**
  * Shared methods between hitbox classes
  * */
-public interface IHitbox<T extends IMultiHitboxUser<?>> {
+public interface IHitbox<T extends Entity & IAnimatable<? extends AbstractAnimationDataAdvancedEntity<?, ?>>> {
     /**
      * Return the parent of the hitbox
      * */
@@ -28,7 +30,7 @@ public interface IHitbox<T extends IMultiHitboxUser<?>> {
      * Return the width and height based on parent scale and fixed size
      * */
     default float[] getHitboxSize() {
-        float parentScale = this.getParent().getMultiHitboxUser().getAnimationData().getScale();
+        float parentScale = this.getParent().getAnimationData().getScale();
         return new float[]{
                 parentScale * this.getBoundingBox().getModelSpaceSize()[0] / 16f,
                 parentScale * this.getBoundingBox().getModelSpaceSize()[1] / 16f
@@ -41,8 +43,8 @@ public interface IHitbox<T extends IMultiHitboxUser<?>> {
      * */
     @NotNull
     default Vec3d getHitboxPosition() {
-        Entity parentEntity = this.getParent().getMultiHitboxUser();
-        float parentScale = this.getParent().getMultiHitboxUser().getAnimationData().getScale();
+        Entity parentEntity = this.getParent();
+        float parentScale = this.getParent().getAnimationData().getScale();
 
         //correct the model space positions first
         Vec3d modelSpacePos = this.getBoundingBox().getModelSpacePosition();
@@ -56,7 +58,7 @@ public interface IHitbox<T extends IMultiHitboxUser<?>> {
         Vec3d posVec = new Vec3d(newHitboxX * parentScale, newHitboxY * parentScale, newHitboxZ * parentScale);
 
         //determine yaw
-        double finalYawRadians = -Math.toRadians(this.getParent().getMultiHitboxUser().getAnimationData().getModelYaw());
+        double finalYawRadians = -Math.toRadians(this.getParent().getAnimationData().getModelYaw());
 
         //rotate vector around yaw
         Quaternionf quaternion = QuaternionUtils.createXYZQuaternion(0, finalYawRadians, 0);

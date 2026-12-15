@@ -1,6 +1,7 @@
 package anightdazingzoroark.riftlib.core.manager;
 
 import anightdazingzoroark.riftlib.core.IAnimatable;
+import anightdazingzoroark.riftlib.molang.MolangParser;
 import anightdazingzoroark.riftlib.geo.GeoBoundingBox;
 import anightdazingzoroark.riftlib.geo.GeoModel;
 import anightdazingzoroark.riftlib.hitbox.IMultiHitboxUser;
@@ -44,6 +45,10 @@ public abstract class AbstractAnimationDataAdvancedEntity<T extends Entity, D ex
         super(holder, animatable);
     }
 
+    protected AbstractAnimationDataAdvancedEntity(@NotNull T holder, @NotNull IAnimatable<D> animatable, @NotNull MolangParser parser) {
+        super(holder, animatable, parser);
+    }
+
     @Override
     public void updateOnDataTick() {
         super.updateOnDataTick();
@@ -74,17 +79,18 @@ public abstract class AbstractAnimationDataAdvancedEntity<T extends Entity, D ex
         this.animatedBoundingBoxes.clear();
         this.animatedBoundingBoxesByTag.clear();
 
-        if (this.getHolder() instanceof IMultiHitboxUser<?>) {
-            for (GeoBoundingBox boundingBox : model.getAllBoundingBoxes()) {
-                if (boundingBox == null) continue;
-                AnimatedBoundingBox toAdd = new AnimatedBoundingBox(boundingBox);
-                this.animatedBoundingBoxes.put(toAdd.getName(), toAdd);
-                for (String tag : toAdd.getTags()) {
-                    this.animatedBoundingBoxesByTag.computeIfAbsent(tag, key -> new ArrayList<>()).add(toAdd);
-                }
+        boolean usesMultipartHitboxes = this.getHolder() instanceof IMultiHitboxUser<?>;
+        for (GeoBoundingBox boundingBox : model.getAllBoundingBoxes()) {
+            if (boundingBox == null) continue;
+
+            if (boundingBox.canCollide && !usesMultipartHitboxes) continue;
+            AnimatedBoundingBox toAdd = new AnimatedBoundingBox(boundingBox);
+            this.animatedBoundingBoxes.put(toAdd.getName(), toAdd);
+            for (String tag : toAdd.getTags()) {
+                this.animatedBoundingBoxesByTag.computeIfAbsent(tag, key -> new ArrayList<>()).add(toAdd);
             }
-            this.boundingBoxesRecentlyUpdated = true;
         }
+        this.boundingBoxesRecentlyUpdated = true;
     }
 
     @Override

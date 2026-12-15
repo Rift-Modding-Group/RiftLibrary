@@ -1,32 +1,33 @@
 package anightdazingzoroark.riftlib.hitbox;
 
 import anightdazingzoroark.riftlib.model.AnimatedBoundingBox;
+import anightdazingzoroark.riftlib.core.IAnimatable;
+import anightdazingzoroark.riftlib.core.manager.AbstractAnimationDataAdvancedEntity;
 import anightdazingzoroark.riftlib.model.AnimationPoseSampler;
 import anightdazingzoroark.riftlib.core.snapshot.BoneSnapshot;
 import anightdazingzoroark.riftlib.molang.utils.Interpolations;
-import java.util.ArrayList;
-import java.util.Map;
-import com.google.common.base.Predicate;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.MultiPartEntityPart;
 import net.minecraft.util.math.AxisAlignedBB;
 import net.minecraft.util.math.Vec3d;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.jspecify.annotations.NonNull;
 
-import java.util.HashSet;
+import java.util.ArrayList;
+import java.util.Map;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
 
 /**
- * This optional hitbox deals with attacks performed by IMultiHitboxUser instances
- * if they ever wanna deal with soulslike combat hitboxes
+ * A server-side swept attack volume, independent of multipart collision entities.
  * */
-public class RiftLibOffenseHitbox<T extends IMultiHitboxUser<?>> implements IHitbox<T> {
+public class RiftLibOffenseHitbox<T extends Entity & IAnimatable<? extends AbstractAnimationDataAdvancedEntity<?, ?>>> implements IHitbox<T> {
     @NotNull
     private final T parent;
+    @NotNull
+    private final Consumer<Entity> attack;
     @NotNull
     private final AnimatedBoundingBox boundingBox;
     private final Set<Integer> alreadyHitEntities;
@@ -44,10 +45,21 @@ public class RiftLibOffenseHitbox<T extends IMultiHitboxUser<?>> implements IHit
             @NotNull T parent, @NotNull AnimatedBoundingBox boundingBox, @NotNull Set<Integer> alreadyHitEntities,
             int maxLifetime, @Nullable Consumer<Entity> hitEffect
     ) {
+        this(parent, boundingBox, alreadyHitEntities, maxLifetime, target -> {
+            if (parent instanceof IMultiHitboxUser<?> multipart) multipart.attackEntityWithHitbox(target);
+            else if (parent instanceof EntityLivingBase living) living.attackEntityAsMob(target);
+        }, hitEffect);
+    }
+
+    public RiftLibOffenseHitbox(
+            @NotNull T parent, @NotNull AnimatedBoundingBox boundingBox, @NotNull Set<Integer> alreadyHitEntities,
+            int maxLifetime, @NotNull Consumer<Entity> attack, @Nullable Consumer<Entity> hitEffect
+    ) {
         this.parent = parent;
         this.boundingBox = boundingBox;
         this.alreadyHitEntities = alreadyHitEntities;
         this.maxLifetime = maxLifetime;
+        this.attack = attack;
         this.hitEffect = hitEffect;
     }
 
@@ -56,8 +68,8 @@ public class RiftLibOffenseHitbox<T extends IMultiHitboxUser<?>> implements IHit
      * */
     public void onUpdate() {
         //-----dont update further when dead-----
-        if (this.isDead) return;
-        if (!this.getParent().getMultiHitboxUser().isEntityAlive()) {
+        if (this.isDead || this.parent.world.isRemote) return;
+        if (!this.parent.isEntityAlive()) {
             this.kill();
             return;
         }
@@ -72,11 +84,12 @@ public class RiftLibOffenseHitbox<T extends IMultiHitboxUser<?>> implements IHit
         }
 
         //sample the posed volume between server ticks instead of skipping a fast jaw/tail sweep.
-        Entity parentEntity = this.getParent().getMultiHitboxUser();
-        Map<String, BoneSnapshot> pose = AnimationPoseSampler.capture(this.getParent().getMultiHitboxUser().getAnimationData());
+        Entity parentEntity = this.parent;
+        AbstractAnimationDataAdvancedEntity<?, ?> animationData = this.parent.getAnimationData();
+        Map<String, BoneSnapshot> pose = AnimationPoseSampler.capture(animationData);
         Vec3d position = parentEntity.getPositionVector();
-        float yaw = this.getParent().getMultiHitboxUser().getAnimationData().getModelYaw();
-        float scale = this.getParent().getMultiHitboxUser().getAnimationData().getScale();
+        float yaw = animationData.getModelYaw();
+        float scale = animationData.getScale();
         List<AxisAlignedBB> samples = new ArrayList<>();
         for (int step = 0; step <= 4; step++) {
             float progress = step / 4f;
@@ -98,17 +111,9 @@ public class RiftLibOffenseHitbox<T extends IMultiHitboxUser<?>> implements IHit
         AxisAlignedBB hitboxAABB = samples.getFirst();
         for (AxisAlignedBB sample : samples) hitboxAABB = hitboxAABB.union(sample);
 
-        List<Entity> candidates = this.getParent().getWorld().getEntitiesWithinAABB(Entity.class, hitboxAABB, new Predicate<Entity>() {
-            @Override
-            public boolean apply(Entity input) {
-                return input != parentEntity && this.isHitboxOfParent(input);
-            }
-
-            private boolean isHitboxOfParent(Entity entity) {
-                if (!(entity instanceof MultiPartEntityPart multiPartEntityPart)) return true;
-                return multiPartEntityPart.parent != parentEntity;
-            }
-        });
+        List<Entity> candidates = this.parent.world.getEntitiesWithinAABB(Entity.class, hitboxAABB,
+                entity -> entity != null && entity != parentEntity
+                        && !(entity instanceof MultiPartEntityPart part && part.parent == parentEntity));
 
         //-----apply damage to hit entities-----
         for (Entity target : candidates) {
@@ -116,7 +121,7 @@ public class RiftLibOffenseHitbox<T extends IMultiHitboxUser<?>> implements IHit
             Entity victim = target;
             if (target instanceof MultiPartEntityPart part && part.parent instanceof Entity entity) victim = entity;
             if (!this.alreadyHitEntities.add(victim.getEntityId())) continue;
-            this.getParent().attackEntityWithHitbox(target);
+            this.attack.accept(target);
             if (this.hitEffect != null) this.hitEffect.accept(target);
         }
         this.previousPose = pose;
@@ -134,13 +139,13 @@ public class RiftLibOffenseHitbox<T extends IMultiHitboxUser<?>> implements IHit
     }
 
     @Override
-    @NonNull
+    @NotNull
     public T getParent() {
         return this.parent;
     }
 
     @Override
-    @NonNull
+    @NotNull
     public AnimatedBoundingBox getBoundingBox() {
         return this.boundingBox;
     }

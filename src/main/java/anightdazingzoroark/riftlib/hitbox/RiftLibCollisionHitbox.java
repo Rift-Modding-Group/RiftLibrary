@@ -1,5 +1,7 @@
 package anightdazingzoroark.riftlib.hitbox;
 
+import anightdazingzoroark.riftlib.core.IAnimatable;
+import anightdazingzoroark.riftlib.core.manager.AbstractAnimationDataAdvancedEntity;
 import anightdazingzoroark.riftlib.model.AnimatedBoundingBox;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.MultiPartEntityPart;
@@ -17,7 +19,7 @@ import java.util.List;
  * This hitbox deals with entity collisions and where players can attack on
  * IMultiHitboxUser instances
  * */
-public class RiftLibCollisionHitbox<T extends IMultiHitboxUser<?>> extends MultiPartEntityPart implements IHitbox<T> {
+public class RiftLibCollisionHitbox<T extends Entity & IAnimatable<? extends AbstractAnimationDataAdvancedEntity<?, ?>> & IMultiHitboxUser<?>> extends MultiPartEntityPart implements IHitbox<T> {
     @NotNull
     private final AnimatedBoundingBox boundingBox;
     private boolean isDisabled;

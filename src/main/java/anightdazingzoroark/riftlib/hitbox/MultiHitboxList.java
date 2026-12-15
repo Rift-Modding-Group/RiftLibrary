@@ -1,5 +1,6 @@
 package anightdazingzoroark.riftlib.hitbox;
 
+import anightdazingzoroark.riftlib.core.IAnimatable;
 import anightdazingzoroark.riftlib.core.manager.AbstractAnimationDataAdvancedEntity;
 import anightdazingzoroark.riftlib.internalMessage.RiftLibSyncHitboxEntityId;
 import anightdazingzoroark.riftlib.model.AnimatedBoundingBox;
@@ -15,7 +16,7 @@ import java.util.function.Function;
 /**
  * Utility class to manage collisionHitboxes on an IMultiHitboxUser instance
  * */
-public class MultiHitboxList<T extends IMultiHitboxUser<?>> {
+public class MultiHitboxList<T extends Entity & IAnimatable<? extends AbstractAnimationDataAdvancedEntity<?, ?>> & IMultiHitboxUser<?>> {
     @NotNull
     private final T multiHitboxUser;
     @NotNull

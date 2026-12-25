@@ -28,7 +28,7 @@ import java.util.List;
  * Renders animated entities that do not extend EntityLivingBase.
  * */
 @SuppressWarnings("unchecked")
-public class GeoEntityNonLivingRenderer<A extends Entity & IAnimatable<AnimationDataEntityNonLiving>> extends Render<A> implements IGeoRenderer<A>, IGeoEntityItemRenderer<A> {
+public class GeoEntityNonLivingRenderer<A extends Entity & IAnimatable<AnimationDataEntityNonLiving>> extends Render<A> implements IGeoRenderer<A>, IGeoEntityItemRenderer<A>, GeoModelRenderCache.Policy<A> {
     static {
         AnimationController.addModelFetcher(object -> {
             if (object instanceof Entity entity) {
@@ -48,6 +48,12 @@ public class GeoEntityNonLivingRenderer<A extends Entity & IAnimatable<Animation
     }
 
     @Override
+    @NotNull
+    public Color getRenderColor(A entity, float partialTicks) {
+        return entity.getAnimationData().getRenderColor();
+    }
+
+    @Override
     public void doRender(A entity, double x, double y, double z, float entityYaw, float partialTicks) {
         DynamicRidePosSnapshot snapshot = entity instanceof IDynamicRideUser<?> rideUser && entity.isBeingRidden()
                 ? rideUser.ridePosList().snapshot : null;
@@ -62,9 +68,8 @@ public class GeoEntityNonLivingRenderer<A extends Entity & IAnimatable<Animation
             yaw = rideUser.getRenderYaw(partialTicks);
         }
 
-        if (!clientAnimationPrepared) {
-            this.modelProvider.prepareClientAnimationPose(entity);
-        }
+        boolean reuse = GeoModelRenderCache.reusePose(this, model, entity, Minecraft.getMinecraft().getRenderViewEntity(), clientAnimationPrepared);
+        if (!clientAnimationPrepared) this.modelProvider.prepareClientAnimationPose(entity, reuse);
         if (snapshot != null) {
             snapshot.storeSnapshot(partialTicks, yaw);
             snapshot.renderOriginVec = new Vec3d(entity.posX - x, entity.posY - y, entity.posZ - z);

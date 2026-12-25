@@ -43,7 +43,7 @@ import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL14;
 
 @SuppressWarnings({"unchecked"})
-public abstract class GeoEntityLivingRenderer<A extends EntityLivingBase & IAnimatable<? extends AnimationDataEntityLiving>> extends RenderLivingBase<A> implements IGeoRenderer<A>, IGeoEntityItemRenderer<A> {
+public abstract class GeoEntityLivingRenderer<A extends EntityLivingBase & IAnimatable<? extends AnimationDataEntityLiving>> extends RenderLivingBase<A> implements IGeoRenderer<A>, IGeoEntityItemRenderer<A>, GeoModelRenderCache.Policy<A> {
 	static {
 		AnimationController.addModelFetcher((IAnimatable<?> object) -> {
 			if (object instanceof Entity entity) {
@@ -57,13 +57,19 @@ public abstract class GeoEntityLivingRenderer<A extends EntityLivingBase & IAnim
 	protected final List<GeoEntityLivingLayerRenderer<A>> layerRenderers = Lists.newArrayList();
 	private float locatorPartialTicks;
 	@NotNull
-	private FloatBuffer layerColorBuffer = BufferUtils.createFloatBuffer(4);
+	private final FloatBuffer layerColorBuffer = BufferUtils.createFloatBuffer(4);
 
 	public GeoEntityLivingRenderer(@NotNull RenderManager renderManager, @NotNull AnimatedGeoModel<A> modelProvider) {
 		super(renderManager, new ModelBase() {}, 0f);
 		this.modelProvider = modelProvider;
 		this.mainModel = new GeoEntityLivingModel<>(this);
 	}
+
+    @Override
+    @NotNull
+    public Color getRenderColor(A entity, float partialTicks) {
+        return entity.getAnimationData().getRenderColor();
+    }
 
 	@Override
 	public void doRender(A entity, double x, double y, double z, float entityYaw, float partialTicks) {
@@ -92,9 +98,8 @@ public abstract class GeoEntityLivingRenderer<A extends EntityLivingBase & IAnim
 		this.applyRotations(entity, finalYaw, partialTicks);
 
 		//---set up client animations and update animated locators---
-		if (!clientAnimationPrepared) {
-			this.modelProvider.prepareClientAnimationPose(entity);
-		}
+		boolean reuse = GeoModelRenderCache.reusePose(this, model, entity, Minecraft.getMinecraft().getRenderViewEntity(), clientAnimationPrepared);
+		if (!clientAnimationPrepared) this.modelProvider.prepareClientAnimationPose(entity, reuse);
 
 		//---cache post-locator passenger render positions for this frame---
 		if (entity instanceof IDynamicRideUser<?> && entity.isBeingRidden() && ridePosSnapshot != null) {

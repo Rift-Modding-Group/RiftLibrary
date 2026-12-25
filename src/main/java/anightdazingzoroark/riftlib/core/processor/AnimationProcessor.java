@@ -30,6 +30,7 @@ public class AnimationProcessor {
 		// Each animation has it's own collection of animations (called the
 		// EntityAnimationManager), which allows for multiple independent animations
 		AbstractAnimationData<?, ?> animationData = entity.getAnimationData();
+		animationData.setRenderColor(anightdazingzoroark.riftlib.core.util.Color.WHITE);
 		// Keeps track of which bones have had animations applied to them, and
 		// eventually sets the ones that don't have an animation to their default values
 		Map<String, DirtyTracker> modelTracker = this.createNewDirtyTracker(modelRendererList);

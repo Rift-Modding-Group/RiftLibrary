@@ -1,6 +1,7 @@
 package anightdazingzoroark.riftlib.model;
 
 import anightdazingzoroark.riftlib.core.builder.Animation;
+import anightdazingzoroark.riftlib.core.util.Color;
 import anightdazingzoroark.riftlib.core.easing.EasingType;
 import anightdazingzoroark.riftlib.core.keyframe.BoneAnimation;
 import anightdazingzoroark.riftlib.core.keyframe.VectorKeyFrameList;
@@ -21,6 +22,7 @@ import java.util.Map;
 public class AnimationPoseSampler {
     @NotNull
     public static Map<String, BoneSnapshot> sample(@NotNull Animation animation, @NotNull AbstractAnimationData<?, ?> data, double tick) {
+        Color previousColor = data.getRenderColor();
         Map<String, BoneSnapshot> poses = new HashMap<>();
         data.getBoneSnapshotCollection().forEach((name, entry) -> poses.put(name, new BoneSnapshot(entry.getLeft().getInitialSnapshot())));
         for (BoneAnimation channel : animation.boneAnimations) {
@@ -33,6 +35,7 @@ public class AnimationPoseSampler {
                 pose.getScale().set(pose.getScale().x * scale.x, pose.getScale().y * scale.y, pose.getScale().z * scale.z);
             }
         }
+        data.setRenderColor(previousColor);
         return poses;
     }
 

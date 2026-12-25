@@ -3,6 +3,7 @@ package anightdazingzoroark.riftlib.core.manager;
 import anightdazingzoroark.riftlib.animation.AnimationTicker;
 import anightdazingzoroark.riftlib.core.AnimatableRunValue;
 import anightdazingzoroark.riftlib.core.IAnimatable;
+import anightdazingzoroark.riftlib.core.util.Color;
 import anightdazingzoroark.riftlib.core.controller.AnimationController;
 import anightdazingzoroark.riftlib.core.controller.AnimationControllerState;
 import anightdazingzoroark.riftlib.core.processor.IBone;
@@ -63,7 +64,7 @@ public abstract class AbstractAnimationData<T, D extends AbstractAnimationData<T
     @NotNull
     protected final Map<String, AnimatedLocator> animatedLocators = new HashMap<>();
     @NotNull
-    private Map<String, List<AnimatedLocator>> animatedLocatorsByTag = new HashMap<>();
+    private final Map<String, List<AnimatedLocator>> animatedLocatorsByTag = new HashMap<>();
     private int animatedLocatorTicker;
     @NotNull
     private final MolangParser parser;
@@ -79,6 +80,9 @@ public abstract class AbstractAnimationData<T, D extends AbstractAnimationData<T
     private boolean initialized;
 
     //time values meant for molang queries
+    @NotNull
+    private Color renderColor = Color.WHITE;
+
     public double animTime;
     public double deltaTime;
     public double lifeTime;
@@ -98,6 +102,18 @@ public abstract class AbstractAnimationData<T, D extends AbstractAnimationData<T
         animatable.initializeAnimationData((D) this);
         this.initAnimationVariables();
         this.initialized = true;
+    }
+
+    /**
+     * Animation-driven vertex tint, reset before each animation evaluation.
+     * */
+    @NotNull
+    public Color getRenderColor() {
+        return this.renderColor;
+    }
+
+    public void setRenderColor(@NotNull Color color) {
+        this.renderColor = color;
     }
 
     @NotNull

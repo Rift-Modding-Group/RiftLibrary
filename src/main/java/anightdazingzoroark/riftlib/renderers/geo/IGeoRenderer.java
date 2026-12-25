@@ -122,13 +122,7 @@ public interface IGeoRenderer<T> {
 		BufferBuilder builder = Tessellator.getInstance().getBuffer();
 		builder.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_TEX_COLOR_NORMAL);
 
-		if (vertices == null) {
-			for (GeoBone group : model.getTopLevelBones()) {
-				this.renderRecursively(builder, group, red, green, blue, alpha);
-			}
-			// Glow passes share the same pose and vertex colors. Transform the model only once per render.
-			if (this.makeTranslucencyGlow()) vertices = builder.getVertexState();
-		}
+		if (vertices == null) vertices = GeoModelRenderCache.renderVertices(this, model, builder, red, green, blue, alpha);
 		else builder.setVertexState(vertices);
 
 		Tessellator.getInstance().draw();

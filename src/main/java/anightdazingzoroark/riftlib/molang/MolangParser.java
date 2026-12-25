@@ -58,6 +58,15 @@ public class MolangParser extends MathBuilder {
             if (!(animationData.getHolder() instanceof IMultiHitboxUser<?> multiHitboxUser)) return 0D;
             return MolangUtils.booleanToDouble(multiHitboxUser.getMultiHitboxList().removeOffenseHitboxesByTag(arguments[0].getString()));
         });
+        this.registerFunction("function.set_render_color", 4, (arguments, animationData) -> {
+            if (animationData == null) return 0D;
+            animationData.setRenderColor(anightdazingzoroark.riftlib.core.util.Color.ofRGBA(
+                    (float) Math.clamp(arguments[0].get(), 0D, 1D),
+                    (float) Math.clamp(arguments[1].get(), 0D, 1D),
+                    (float) Math.clamp(arguments[2].get(), 0D, 1D),
+                    (float) Math.clamp(arguments[3].get(), 0D, 1D)));
+            return 0D;
+        });
     }
 
     @Nullable

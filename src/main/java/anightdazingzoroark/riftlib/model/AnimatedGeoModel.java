@@ -109,6 +109,15 @@ public abstract class AnimatedGeoModel<T extends IAnimatable<?>> extends GeoMode
 		this.createAndUpdateAnimatedLocators(typedEntity);
 	}
 
+	/**
+	 * Keep locators current on held poses. Full updates still dispatch to the original override.
+	 * */
+	@SideOnly(Side.CLIENT)
+	public void prepareClientAnimationPose(@NotNull T entity, boolean reusePose) {
+		if (reusePose) this.createAndUpdateAnimatedLocators(entity);
+		else this.prepareClientAnimationPose(entity);
+	}
+
 	@SideOnly(Side.CLIENT)
 	private double getServerSyncedSeekTime(AbstractAnimationData<?, ?> animData, float partialTicks) {
 		ServerTickCheckpoint checkpoint = this.serverTickCheckpoints.computeIfAbsent(

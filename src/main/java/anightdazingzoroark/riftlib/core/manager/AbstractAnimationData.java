@@ -16,6 +16,7 @@ import anightdazingzoroark.riftlib.model.AnimatedGeoModel;
 import anightdazingzoroark.riftlib.model.ServerModelRegistry;
 import anightdazingzoroark.riftlib.molang.MolangParser;
 import anightdazingzoroark.riftlib.molang.MolangScope;
+import anightdazingzoroark.riftlib.molang.expressions.MolangExpression;
 import anightdazingzoroark.riftlib.molang.math.IValue;
 import anightdazingzoroark.riftlib.molang.math.MolangFunction;
 import anightdazingzoroark.riftlib.particle.ParticleBuilder;
@@ -32,9 +33,10 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.atomic.AtomicReference;
+import java.util.Objects;
 import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -70,6 +72,9 @@ public abstract class AbstractAnimationData<T, D extends AbstractAnimationData<T
     private final MolangParser parser;
     @NotNull
     private final MolangScope dataScope;
+    private static final int MAX_CACHED_EXPRESSIONS = 256;
+    @NotNull
+    private final LinkedHashMap<String, MolangExpression> expressions = new LinkedHashMap<>(16, 0.75F, true);
     @Nullable
     protected GeoModel currentModel;
     public double tick;
@@ -336,25 +341,28 @@ public abstract class AbstractAnimationData<T, D extends AbstractAnimationData<T
      * Get variable and return its value.
      * */
     public double getVariable(String name) {
-        AtomicReference<Double> toReturn = new AtomicReference<>(0D);
-        this.parser.withScope(this.dataScope, () -> {
-            toReturn.set(parser.getVariable(name).get());
-        });
-        return toReturn.get();
+        return Objects.requireNonNull(this.parser.withScope(this.dataScope, () -> this.parser.getVariable(name).get()));
     }
 
-    /**
-     * Parse a molang expression from a string
-     * */
     public void parseExpression(@NotNull String expression) {
-        this.parser.withScope(this.dataScope, () -> {
+        this.evaluateExpression(expression);
+    }
+
+    public double evaluateExpression(@NotNull String expression) {
+        return Objects.requireNonNull(this.parser.withScope(this.dataScope, () -> {
             try {
-                this.parser.parseExpression(expression, this).get();
+                MolangExpression parsed = this.expressions.get(expression);
+                if (parsed == null) {
+                    parsed = this.parser.parseExpression(expression, this);
+                    if (this.expressions.size() >= MAX_CACHED_EXPRESSIONS) this.expressions.pollFirstEntry();
+                    this.expressions.put(expression, parsed);
+                }
+                return parsed.get();
             }
             catch (Exception e) {
                 throw new RuntimeException(e);
             }
-        });
+        }));
     }
     //-----anim variable related stuff ends here-----
 

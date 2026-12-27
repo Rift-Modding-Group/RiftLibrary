@@ -1,9 +1,7 @@
 package anightdazingzoroark.riftlib.util;
 
 import anightdazingzoroark.riftlib.core.manager.AbstractAnimationData;
-import anightdazingzoroark.riftlib.molang.MolangParser;
-
-import java.util.concurrent.atomic.AtomicReference;
+import org.jetbrains.annotations.NotNull;
 
 public class MolangUtils {
 	public static double booleanToDouble(boolean input) {
@@ -13,20 +11,7 @@ public class MolangUtils {
 	/**
 	 * Parse a molang expression and get its return value
 	 * */
-	public static double parseValueAndGet(AbstractAnimationData<?, ?> animationData, String expression) {
-		AtomicReference<Double> toReturn = new AtomicReference<>(0D);
-		MolangParser parser = animationData.getParser();
-
-		parser.withScope(animationData.getDataScope(), () -> {
-			try {
-				double parsedValue = parser.parseExpression(expression, animationData).get();
-				toReturn.set(parsedValue);
-			}
-			catch (Exception e) {
-				throw new RuntimeException(e);
-			}
-		});
-
-		return toReturn.get();
+	public static double parseValueAndGet(@NotNull AbstractAnimationData<?, ?> animationData, @NotNull String expression) {
+		return animationData.evaluateExpression(expression);
 	}
 }

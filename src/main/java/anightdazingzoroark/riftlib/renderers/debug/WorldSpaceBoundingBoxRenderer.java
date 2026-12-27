@@ -40,7 +40,7 @@ public class WorldSpaceBoundingBoxRenderer {
         GlStateManager.disableCull();
         GlStateManager.depthMask(false);
         GL11.glLineWidth(2.0F);
-        GL11.glColor4f(0f, 1f, 0.35f, 1f);
+        GlStateManager.color(0f, 1f, 0.35f, 1f);
 
         GL11.glBegin(GL11.GL_LINES);
         for (Entity entity : minecraft.world.loadedEntityList) {
@@ -66,6 +66,7 @@ public class WorldSpaceBoundingBoxRenderer {
             }
         }
         GL11.glEnd();
+        GlStateManager.color(1f, 1f, 1f, 1f);
 
         GL11.glLineWidth(1f);
         GlStateManager.depthMask(true);

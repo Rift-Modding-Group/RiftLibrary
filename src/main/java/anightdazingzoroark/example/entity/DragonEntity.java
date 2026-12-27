@@ -170,8 +170,8 @@ public class DragonEntity extends EntityCreature implements IAnimatable<Animatio
     }
 
     @Override
-    public void updatePassenger(Entity passenger) {
-        IDynamicRideUser.super.updatePassenger(passenger);
+    public void updatePassenger(@NotNull Entity passenger) {
+        IDynamicRideUser.super.updateDynamicPassenger(passenger);
     }
     //ride pos stuff ends here
 

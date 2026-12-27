@@ -40,9 +40,9 @@ public interface IDynamicRideUser<T extends Entity & IAnimatable<? extends Abstr
     String locatorControllerPosition();
 
     /**
-     * Put this in the Entity.updatePassenger() method in the entity you're implementing this in.
-     * */
-    default void updatePassenger(Entity passenger) {
+     * Call from {@link Entity#updatePassenger(Entity)} to position a rider using the animated seats.
+     */
+    default void updateDynamicPassenger(@NotNull Entity passenger) {
         //---make sure to only update for true passengers---
         if (!this.getDynamicRideUser().isPassenger(passenger)) return;
 
@@ -145,5 +145,13 @@ public interface IDynamicRideUser<T extends Entity & IAnimatable<? extends Abstr
                 this.getDynamicRideUser().rotationYaw,
                 partialTicks
         );
+    }
+
+    /**
+     * @deprecated Use {@link #updateDynamicPassenger(Entity)} to avoid Minecraft method remapping.
+     */
+    @Deprecated
+    default void updatePassenger(@NotNull Entity passenger) {
+        this.updateDynamicPassenger(passenger);
     }
 }

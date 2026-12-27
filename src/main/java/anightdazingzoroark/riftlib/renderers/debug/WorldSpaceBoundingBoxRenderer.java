@@ -2,6 +2,9 @@ package anightdazingzoroark.riftlib.renderers.debug;
 
 import anightdazingzoroark.riftlib.core.IAnimatable;
 import anightdazingzoroark.riftlib.core.manager.AbstractAnimationDataAdvancedEntity;
+import anightdazingzoroark.riftlib.hitbox.IMultiHitboxUser;
+import anightdazingzoroark.riftlib.hitbox.RiftLibCollisionHitbox;
+import net.minecraft.util.math.Vec3d;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.entity.Entity;
@@ -17,7 +20,8 @@ public class WorldSpaceBoundingBoxRenderer {
     @SubscribeEvent
     public void onRenderWorldLast(RenderWorldLastEvent event) {
         Minecraft minecraft = Minecraft.getMinecraft();
-        if (minecraft.world == null || !this.hasAnyDisplayedAABB(minecraft)) return;
+        boolean parts = minecraft.getRenderManager().isDebugBoundingBox();
+        if (minecraft.world == null || !parts && !this.hasAnyDisplayedAABB(minecraft)) return;
 
         double viewerX = minecraft.getRenderManager().viewerPosX;
         double viewerY = minecraft.getRenderManager().viewerPosY;
@@ -43,6 +47,20 @@ public class WorldSpaceBoundingBoxRenderer {
             AbstractAnimationDataAdvancedEntity<?, ?> animData = this.getAnimationData(entity);
             if (animData == null) continue;
 
+            if (parts && entity instanceof IMultiHitboxUser<?> user) {
+                for (RiftLibCollisionHitbox<?> part : user.getMultiHitboxList().parts()) {
+                    if (part.isDisabled()) continue;
+                    for (int corner = 0; corner < 8; corner++) {
+                        Vec3d start = part.shape().corner(corner);
+                        for (int bit = 1; bit <= 4; bit <<= 1) {
+                            if ((corner & bit) != 0) continue;
+                            Vec3d end = part.shape().corner(corner | bit);
+                            this.drawLine(start.x - viewerX, start.y - viewerY, start.z - viewerZ,
+                                    end.x - viewerX, end.y - viewerY, end.z - viewerZ);
+                        }
+                    }
+                }
+            }
             for (AxisAlignedBB aabb : animData.getDebugBoundingBoxes().values()) {
                 this.drawBoundingBox(aabb.offset(-viewerX, -viewerY, -viewerZ));
             }

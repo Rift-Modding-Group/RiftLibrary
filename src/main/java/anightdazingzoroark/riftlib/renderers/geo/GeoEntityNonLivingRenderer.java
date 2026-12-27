@@ -1,5 +1,6 @@
 package anightdazingzoroark.riftlib.renderers.geo;
 
+import anightdazingzoroark.riftlib.hitbox.HitboxBounds;
 import anightdazingzoroark.riftlib.core.IAnimatable;
 import anightdazingzoroark.riftlib.core.IAnimatableModel;
 import anightdazingzoroark.riftlib.core.controller.AnimationController;
@@ -136,6 +137,7 @@ public class GeoEntityNonLivingRenderer<A extends Entity & IAnimatable<Animation
     public boolean shouldRender(A entity, ICamera camera, double camX, double camY, double camZ) {
         if (entity instanceof IDynamicRideUser<?> && entity.isBeingRidden()) return true;
         if (super.shouldRender(entity, camera, camX, camY, camZ)) return true;
+        if (HitboxBounds.of(entity) instanceof HitboxBounds boxes && camera.isBoundingBoxInFrustum(boxes)) return true;
         Entity[] parts = entity.getParts();
         if (parts != null) {
             for (Entity part : parts) {

@@ -90,8 +90,8 @@ public class RiftLibOffenseHitbox<T extends Entity & IAnimatable<? extends Abstr
         Vec3d position = parentEntity.getPositionVector();
         float yaw = animationData.getModelYaw();
         float scale = animationData.getScale();
-        List<AxisAlignedBB> samples = new ArrayList<>();
-        for (int step = 0; step <= 4; step++) {
+        List<OrientedBox> samples = new ArrayList<>();
+        for (int step = this.previousPose == null ? 4 : 0; step <= 4; step++) {
             float progress = step / 4f;
             Map<String, BoneSnapshot> samplePose = pose;
             Vec3d samplePosition = position;
@@ -106,22 +106,38 @@ public class RiftLibOffenseHitbox<T extends Entity & IAnimatable<? extends Abstr
                 sampleYaw = Interpolations.lerpYaw(this.previousYaw, yaw, progress);
                 sampleScale = Interpolations.lerp(this.previousScale, scale, progress);
             }
-            samples.add(this.boundingBox.getWorldSpaceBounds(sampleScale, sampleYaw, samplePosition, samplePose));
+            samples.add(this.boundingBox.getWorldSpaceBox(sampleScale, sampleYaw, samplePosition, samplePose));
         }
-        AxisAlignedBB hitboxAABB = samples.getFirst();
-        for (AxisAlignedBB sample : samples) hitboxAABB = hitboxAABB.union(sample);
+        AxisAlignedBB hitboxAABB = samples.getFirst().bounds();
+        for (OrientedBox sample : samples) hitboxAABB = hitboxAABB.union(sample.bounds());
 
         List<Entity> candidates = this.parent.world.getEntitiesWithinAABB(Entity.class, hitboxAABB,
                 entity -> entity != null && entity != parentEntity
                         && !(entity instanceof MultiPartEntityPart part && part.parent == parentEntity));
 
+        candidates = HitboxBounds.includeParts(this.parent.world, parentEntity, hitboxAABB, null, candidates);
+
         //-----apply damage to hit entities-----
         for (Entity target : candidates) {
-            if (samples.stream().noneMatch(sample -> sample.intersects(target.getEntityBoundingBox()))) continue;
+            RiftLibCollisionHitbox<?> struck = null;
+            if (target instanceof IMultiHitboxUser<?> user && user.getMultiHitboxList().hasCollisionHitboxes()) {
+                search:
+                for (OrientedBox sample : samples) {
+                    for (RiftLibCollisionHitbox<?> part : user.getMultiHitboxList().parts()) {
+                        if (!part.isDisabled() && part.shape().intersects(sample)) {
+                            struck = part;
+                            break search;
+                        }
+                    }
+                }
+                if (struck == null) continue;
+            }
+            else if (samples.stream().noneMatch(sample -> sample.intersects(target.getEntityBoundingBox()))) continue;
             Entity victim = target;
             if (target instanceof MultiPartEntityPart part && part.parent instanceof Entity entity) victim = entity;
             if (!this.alreadyHitEntities.add(victim.getEntityId())) continue;
-            this.attack.accept(target);
+            if (struck == null) this.attack.accept(target);
+            else ScopedValue.where(HitboxTicker.STRUCK_PART, struck).run(() -> this.attack.accept(target));
             if (this.hitEffect != null) this.hitEffect.accept(target);
         }
         this.previousPose = pose;

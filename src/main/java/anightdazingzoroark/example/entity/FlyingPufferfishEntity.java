@@ -69,10 +69,6 @@ public class FlyingPufferfishEntity extends EntityFlying implements IAnimatable<
         return this.multiHitboxList;
     }
 
-    @Override
-    public Entity[] getParts() {
-        return this.multiHitboxList.getHitboxesAsArray();
-    }
     //hitbox stuff ends here
 
     @Override

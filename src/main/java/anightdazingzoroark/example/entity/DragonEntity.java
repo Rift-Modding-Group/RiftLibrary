@@ -156,10 +156,6 @@ public class DragonEntity extends EntityCreature implements IAnimatable<Animatio
         return collisionHitbox.hasHitboxTag("head") ? 5f : 1;
     }
 
-    @Override
-    public Entity[] getParts() {
-        return this.multiHitboxList.getHitboxesAsArray();
-    }
     //hitbox stuff ends here
 
     //ride pos stuff starts here

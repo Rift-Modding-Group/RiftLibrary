@@ -2,8 +2,14 @@ package anightdazingzoroark.riftlib.hitbox;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.util.DamageSource;
+import net.minecraft.util.math.RayTraceResult;
+import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
+import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import net.minecraftforge.event.world.WorldEvent;
+import net.minecraftforge.fml.common.eventhandler.EventPriority;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.common.gameevent.TickEvent;
 import net.minecraftforge.fml.relauncher.Side;
@@ -12,61 +18,88 @@ import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
-import java.util.LinkedHashSet;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
-/** Updates hitboxes for all entity types and cleans up parts of removed parents. */
 public class HitboxTicker {
-    private Set<IMultiHitboxUser<?>> hitboxUserList = new LinkedHashSet<>();
+    private static final Map<World, List<Entity>> OWNERS = new ConcurrentHashMap<>();
+    public static final ScopedValue<RiftLibCollisionHitbox<?>> STRUCK_PART = ScopedValue.newInstance();
 
-    private void tickWorld(@NotNull World world) {
-        for (Entity entity : new ArrayList<>(world.loadedEntityList)) {
-            if (entity.isEntityAlive() && entity instanceof IMultiHitboxUser<?> user) {
-                this.hitboxUserList.add(user);
-            }
-        }
+    public static final ScopedValue<Map<Entity, RiftLibCollisionHitbox<?>>> RAY_PARTS = ScopedValue.newInstance();
 
-        for (IMultiHitboxUser<?> user : List.copyOf(this.hitboxUserList)) {
-            if (user.getWorld() == world) user.getMultiHitboxList().updateHitboxes();
-        }
-        this.hitboxUserList.removeIf(user -> user.getWorld() == world && !user.getMultiHitboxUser().isEntityAlive());
+    @NotNull
+    public static List<Entity> owners(@NotNull World world) {
+        return OWNERS.getOrDefault(world, List.of());
     }
 
-    private void unloadWorld(@NotNull World world) {
-        this.hitboxUserList.removeIf(user -> user.getWorld() == world);
+    private static void tickWorld(@NotNull World world) {
+        List<Entity> owners = new ArrayList<>();
+        for (Entity entity : world.loadedEntityList) {
+            if (entity instanceof IMultiHitboxUser<?> user && entity.isEntityAlive()) {
+                user.getMultiHitboxList().updateCollisionHitboxes();
+                owners.add(entity);
+            }
+        }
+        OWNERS.put(world, List.copyOf(owners));
+        // All targets must have the same tick's pose before any attack is evaluated.
+        if (!world.isRemote) {
+            for (Entity owner : owners) {
+                if (!owner.isDead) ((IMultiHitboxUser<?>) owner).getMultiHitboxList().updateOffenseHitboxes();
+            }
+        }
     }
 
     public static class Server {
-        private HitboxTicker ticker = new HitboxTicker();
-
-        @SubscribeEvent
-        public void tickHitboxes(TickEvent.WorldTickEvent event) {
-            if (event.side.isClient() || event.phase != TickEvent.Phase.END) return;
-            this.ticker.tickWorld(event.world);
+        @SubscribeEvent(priority = EventPriority.LOWEST)
+        public void tickHitboxes(@NotNull TickEvent.WorldTickEvent event) {
+            if (!event.side.isClient() && event.phase == TickEvent.Phase.END) tickWorld(event.world);
         }
 
         @SubscribeEvent
-        public void onWorldUnload(WorldEvent.Unload event) {
-            if (event.getWorld().isRemote) return;
-            this.ticker.unloadWorld(event.getWorld());
+        public void onWorldUnload(@NotNull WorldEvent.Unload event) {
+            OWNERS.remove(event.getWorld());
+        }
+
+        @SubscribeEvent(priority = EventPriority.HIGHEST)
+        public void onHurt(@NotNull LivingHurtEvent event) {
+            Entity target = event.getEntityLiving();
+            if (!(target instanceof IMultiHitboxUser<?> user) || target.world.isRemote) return;
+            HitboxBounds bounds = user.getMultiHitboxList().bounds();
+            if (bounds == null) return;
+            DamageSource source = event.getSource();
+            Entity direct = source.getImmediateSource();
+            if (direct == null || source.isExplosion()) return;
+            if (target.isPassenger(direct) || source.getTrueSource() != null && target.isPassenger(source.getTrueSource())) {
+                event.setCanceled(true);
+                return;
+            }
+            RiftLibCollisionHitbox<?> part = STRUCK_PART.isBound() ? STRUCK_PART.get() : null;
+            if (RAY_PARTS.isBound() && (part == null || part.getParent() != target)) part = RAY_PARTS.get().get(target);
+            if (part == null || part.getParent() != target) {
+                RayTraceResult hit;
+                if (source.isProjectile()) {
+                    Vec3d start = direct.getPositionVector();
+                    hit = bounds.grow(0.3D).calculateIntercept(start, start.add(direct.motionX, direct.motionY, direct.motionZ));
+                }
+                else if (direct instanceof EntityPlayer player && "player".equals(source.getDamageType())) {
+                    Vec3d start = player.getPositionEyes(1F);
+                    hit = bounds.grow(target.getCollisionBorderSize()).calculateIntercept(start, start.add(player.getLookVec().scale(6D)));
+                }
+                else return;
+                if (hit == null || !(hit.hitInfo instanceof RiftLibCollisionHitbox<?> selected)) return;
+                part = selected;
+            }
+            event.setAmount(event.getAmount() * part.multiplier(source));
         }
     }
 
     @SideOnly(Side.CLIENT)
     public static class Client {
-        private HitboxTicker ticker = new HitboxTicker();
-
-        @SubscribeEvent
-        public void tickHitboxes(TickEvent.ClientTickEvent event) {
+        @SubscribeEvent(priority = EventPriority.LOWEST)
+        public void tickHitboxes(@NotNull TickEvent.ClientTickEvent event) {
             if (event.phase != TickEvent.Phase.END || Minecraft.getMinecraft().isGamePaused()) return;
             World world = Minecraft.getMinecraft().world;
-            if (world != null) this.ticker.tickWorld(world);
-        }
-
-        @SubscribeEvent
-        public void onWorldUnload(WorldEvent.Unload event) {
-            if (!event.getWorld().isRemote) return;
-            this.ticker.unloadWorld(event.getWorld());
+            if (world != null) tickWorld(world);
         }
     }
 }

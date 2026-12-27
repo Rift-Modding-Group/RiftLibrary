@@ -1,5 +1,7 @@
 package anightdazingzoroark.riftlib.ray;
 
+import anightdazingzoroark.riftlib.hitbox.HitboxBounds;
+import anightdazingzoroark.riftlib.hitbox.RiftLibCollisionHitbox;
 import anightdazingzoroark.riftlib.molang.utils.Interpolations;
 import anightdazingzoroark.riftlib.ray.rayShape.RiftLibRayGeometry;
 import anightdazingzoroark.riftlib.ray.rayShape.impact.RiftLibImpactShape;
@@ -245,10 +247,14 @@ public class RiftLibRaySegment {
                 searchBox
         );
 
-        for (Entity entity : candidates) {
-            AxisAlignedBB box = entity.getEntityBoundingBox().grow(0.25D);
+        for (Entity entity : HitboxBounds.includeParts(this.world(), this.rayCreator, searchBox, null, candidates)) {
+            AxisAlignedBB box = HitboxBounds.of(entity).grow(0.25D);
             RayTraceResult hit = box.calculateIntercept(lineStart, lineEnd);
-            if (hit != null || box.contains(lineStart) || box.contains(lineEnd)) entities.add(entity);
+            if (hit == null && !box.contains(lineStart) && !box.contains(lineEnd)) continue;
+            if (entities.add(entity) && hit != null && hit.hitInfo instanceof RiftLibCollisionHitbox<?> part
+                    && entities instanceof RiftLibRay.RayTargets targets) {
+                targets.parts.put(entity, part);
+            }
         }
     }
     //-----movement phase stuff ends here-----
@@ -458,8 +464,9 @@ public class RiftLibRaySegment {
                 searchBox
         );
 
-        for (Entity entity : candidates) {
-            AxisAlignedBB entityBounds = entity.getEntityBoundingBox();
+        for (Entity entity : HitboxBounds.includeParts(this.world(), this.rayCreator, searchBox, null, candidates)) {
+            AxisAlignedBB entityBounds = HitboxBounds.of(entity);
+            if (entities.contains(entity)) continue;
             int minX = (int) Math.floor(entityBounds.minX);
             int minY = (int) Math.floor(entityBounds.minY);
             int minZ = (int) Math.floor(entityBounds.minZ);
@@ -472,6 +479,13 @@ public class RiftLibRaySegment {
                 for (int y = minY; y <= maxY && !hit; y++) {
                     for (int z = minZ; z <= maxZ; z++) {
                         if (!this.impactPositions.contains(new BlockPos(x, y, z))) continue;
+                        AxisAlignedBB cell = new AxisAlignedBB(x, y, z, x + 1, y + 1, z + 1);
+                        if (entityBounds instanceof HitboxBounds bounds) {
+                            RiftLibCollisionHitbox<?> part = bounds.intersectingPart(cell);
+                            if (part == null) continue;
+                            if (entities instanceof RiftLibRay.RayTargets targets) targets.parts.put(entity, part);
+                        }
+                        else if (!entityBounds.intersects(cell)) continue;
                         hit = true;
                         break;
                     }

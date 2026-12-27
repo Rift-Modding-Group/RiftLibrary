@@ -8,9 +8,13 @@ import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.math.AxisAlignedBB;
 import anightdazingzoroark.riftlib.core.snapshot.BoneSnapshot;
 import anightdazingzoroark.riftlib.util.MatrixStack;
+import anightdazingzoroark.riftlib.hitbox.OrientedBox;
+import javax.vecmath.Matrix4f;
 import javax.vecmath.Point3f;
 import javax.vecmath.Vector3f;
 import java.util.Map;
+import java.util.IdentityHashMap;
+import java.util.function.Function;
 import org.jetbrains.annotations.NotNull;
 import org.jspecify.annotations.NonNull;
 import org.joml.Quaternionf;
@@ -77,51 +81,27 @@ public class AnimatedBoundingBox {
     /** Full posed bounds, including all ancestor transforms and rotated extents. */
     @NotNull
     public AxisAlignedBB getWorldSpaceBounds(float scale, float yaw, @NotNull Vec3d position, @NotNull Map<String, BoneSnapshot> poses) {
-        MatrixStack matrices = new MatrixStack();
-        matrices.rotateY((float) (Math.PI - Math.toRadians(yaw)));
-        matrices.scale(scale, scale, scale);
-        List<GeoBone> chain = new ArrayList<>();
-        for (GeoBone bone = this.boundingBox.parent; bone != null; bone = bone.parent) chain.add(bone);
-        for (GeoBone bone : chain.reversed()) {
-            BoneSnapshot pose = poses.get(bone.getName());
-            Vector3f displacement = bone.getPosition();
-            Vector3f rotation = bone.getRotation();
-            Vector3f boneScale = bone.getScale();
-            if (pose != null) {
-                displacement = pose.getPosition();
-                rotation = pose.getRotation();
-                boneScale = pose.getScale();
-            }
-            matrices.translate(-displacement.x / 16f, displacement.y / 16f, displacement.z / 16f);
-            matrices.moveToPivot(bone);
-            matrices.rotateZ(rotation.z);
-            matrices.rotateY(rotation.y);
-            matrices.rotateX(rotation.x);
-            matrices.scale(boneScale.x, boneScale.y, boneScale.z);
-            matrices.moveBackFromPivot(bone);
-        }
+        return this.getWorldSpaceBox(scale, yaw, position, poses).bounds();
+    }
+
+    @NotNull
+    public OrientedBox getWorldSpaceBox(float scale, float yaw, @NotNull Vec3d position, @NotNull Map<String, BoneSnapshot> poses) {
+        return this.getWorldSpaceBox(position, new Pose(scale, yaw, poses::get));
+    }
+
+    @NotNull
+    public OrientedBox getWorldSpaceBox(@NotNull Vec3d position, @NotNull Pose pose) {
         float[] size = this.getUnscaledModelSpaceSize();
         Vector3f origin = this.boundingBox.getPosition();
-        Point3f minimum = null;
-        Point3f maximum = null;
-        for (int corner = 0; corner < 8; corner++) {
-            Point3f point = new Point3f(
-                    (origin.x - size[0] + ((corner & 1) == 0 ? 0f : size[0])) / 16f,
-                    (origin.y + ((corner & 2) == 0 ? 0f : size[1])) / 16f,
-                    (origin.z + ((corner & 4) == 0 ? 0f : size[0])) / 16f
-            );
-            matrices.getModelMatrix().transform(point);
-            if (minimum == null) {
-                minimum = new Point3f(point);
-                maximum = new Point3f(point);
-            }
-            else {
-                minimum.set(Math.min(minimum.x, point.x), Math.min(minimum.y, point.y), Math.min(minimum.z, point.z));
-                maximum.set(Math.max(maximum.x, point.x), Math.max(maximum.y, point.y), Math.max(maximum.z, point.z));
-            }
-        }
-        return new AxisAlignedBB(position.x + minimum.x, position.y + minimum.y, position.z + minimum.z,
-                position.x + maximum.x, position.y + maximum.y, position.z + maximum.z);
+        float width = size[0] / 32F;
+        float height = size[1] / 32F;
+        Point3f center = new Point3f(origin.x / 16F - width, origin.y / 16F + height, origin.z / 16F + width);
+        Matrix4f model = pose.transform(this.boundingBox.parent);
+        model.transform(center);
+        return new OrientedBox(position.add(center.x, center.y, center.z),
+                new Vec3d(model.m00 * width, model.m10 * width, model.m20 * width),
+                new Vec3d(model.m01 * height, model.m11 * height, model.m21 * height),
+                new Vec3d(model.m02 * width, model.m12 * width, model.m22 * width));
     }
 
     private Vec3d getPositionOffsetFromBoneDisplacements() {
@@ -186,5 +166,49 @@ public class AnimatedBoundingBox {
                 this.boundingBox.getPosition().y + size[1] / 2D,
                 this.boundingBox.getPosition().z + size[0] / 2D
         );
+    }
+
+    /**
+     * Shared only while posing one entity. Each ancestor transform is evaluated once.
+     * */
+    public static class Pose {
+        private final MatrixStack matrices = new MatrixStack();
+        private final Map<GeoBone, Matrix4f> transforms = new IdentityHashMap<>();
+        private final Function<String, BoneSnapshot> snapshots;
+        private final Matrix4f root;
+
+        public Pose(float scale, float yaw, @NotNull Function<String, BoneSnapshot> snapshots) {
+            this.snapshots = snapshots;
+            this.matrices.rotateY((float) (Math.PI - Math.toRadians(yaw)));
+            this.matrices.scale(scale, scale, scale);
+            this.root = new Matrix4f(this.matrices.getModelMatrix());
+        }
+
+        @NotNull
+        private Matrix4f transform(@NotNull GeoBone bone) {
+            Matrix4f cached = this.transforms.get(bone);
+            if (cached != null) return cached;
+            Matrix4f parent = bone.parent == null ? this.root : this.transform(bone.parent);
+            this.matrices.getModelMatrix().set(parent);
+            BoneSnapshot pose = this.snapshots.apply(bone.getName());
+            Vector3f displacement = bone.getPosition();
+            Vector3f rotation = bone.getRotation();
+            Vector3f boneScale = bone.getScale();
+            if (pose != null) {
+                displacement = pose.getPosition();
+                rotation = pose.getRotation();
+                boneScale = pose.getScale();
+            }
+            this.matrices.translate(-displacement.x / 16f, displacement.y / 16f, displacement.z / 16f);
+            this.matrices.moveToPivot(bone);
+            this.matrices.rotateZ(rotation.z);
+            this.matrices.rotateY(rotation.y);
+            this.matrices.rotateX(rotation.x);
+            this.matrices.scale(boneScale.x, boneScale.y, boneScale.z);
+            this.matrices.moveBackFromPivot(bone);
+            Matrix4f result = new Matrix4f(this.matrices.getModelMatrix());
+            this.transforms.put(bone, result);
+            return result;
+        }
     }
 }

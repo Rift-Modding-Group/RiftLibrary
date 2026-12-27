@@ -38,7 +38,6 @@ import net.minecraftforge.fml.common.network.simpleimpl.MessageContext;
 
 public class ServerProxy {
     public static RiftLibMessageWrapper<RiftLibMessage, RiftLibMessage> MESSAGE_WRAPPER;
-    public static RiftLibMessageWrapper<RiftLibMessage, RiftLibMessage> HITBOX_MESSAGE_WRAPPER;
     public static RiftLibMessageWrapper<RiftLibMessage, RiftLibMessage> SERVER_MODEL_MESSAGE_WRAPPER;
     public static RiftLibMessageWrapper<RiftLibMessage, RiftLibMessage> RAY_MESSAGE_WRAPPER;
     public static RiftLibMessageWrapper<RiftLibMessage, RiftLibMessage> PROPERTIES_WRAPPER;
@@ -57,8 +56,6 @@ public class ServerProxy {
         MESSAGE_WRAPPER.registerMessage(RiftLibAttachedParticle.class, RiftLibMessageSide.CLIENT);
         MESSAGE_WRAPPER.registerMessage(RiftLibUpdateLoopingSound.class, RiftLibMessageSide.CLIENT);
 
-        HITBOX_MESSAGE_WRAPPER = new RiftLibMessageWrapper<>(RiftLib.ModID + "_hitbox");
-        HITBOX_MESSAGE_WRAPPER.registerMessage(RiftLibSyncHitboxEntityId.class, RiftLibMessageSide.CLIENT);
 
         SERVER_MODEL_MESSAGE_WRAPPER = new RiftLibMessageWrapper<>(RiftLib.ModID + "_server_model");
         SERVER_MODEL_MESSAGE_WRAPPER.registerMessage(RiftLibTickClientFromServer.class, RiftLibMessageSide.CLIENT);

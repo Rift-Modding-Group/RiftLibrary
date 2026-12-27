@@ -9,10 +9,15 @@
     "BlockStateContainerStateImplementationMixin",
     "ChunkMixin",
     "ParticleManagerMixin",
-    "RenderGlobalMixin"
+    "RenderGlobalMixin",
+    "EntityRendererHitboxMixin"
   ],
   "mixins": [
-    "RenderItemMixin"
+    "RenderItemMixin",
+    "HitboxReachMixin",
+    "EntityArrowHitboxMixin",
+    "EntityThrowableHitboxMixin",
+    "ProjectileHelperHitboxMixin"
   ],
   "server": [],
   "setSourceFile": true,

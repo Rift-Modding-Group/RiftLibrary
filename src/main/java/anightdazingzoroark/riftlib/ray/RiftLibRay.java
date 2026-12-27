@@ -1,6 +1,8 @@
 package anightdazingzoroark.riftlib.ray;
 
 import anightdazingzoroark.riftlib.core.manager.AbstractAnimationDataAdvancedEntity;
+import anightdazingzoroark.riftlib.hitbox.HitboxTicker;
+import anightdazingzoroark.riftlib.hitbox.RiftLibCollisionHitbox;
 import anightdazingzoroark.riftlib.model.AnimatedLocator;
 import anightdazingzoroark.riftlib.ray.rayShape.motion.RiftLibRayMotionShape;
 import anightdazingzoroark.riftlib.util.QuaternionUtils;
@@ -13,9 +15,11 @@ import org.jetbrains.annotations.Nullable;
 import org.joml.Quaternionf;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.BiConsumer;
 
@@ -143,7 +147,7 @@ public class RiftLibRay {
         }
 
         //-----define sets of entities and block positions to send to server-----
-        Set<Entity> hitEntities = new HashSet<>();
+        RayTargets hitEntities = new RayTargets();
         Set<BlockPos> hitBlocks = new LinkedHashSet<>();
 
         //-----create ray segments-----
@@ -189,11 +193,11 @@ public class RiftLibRay {
         if (!this.rayCreator.world.isRemote
                 && this.originPos != null
                 && (!hitBlocks.isEmpty() || !hitEntities.isEmpty())) {
-            this.builder.hitHandler.apply(
+            ScopedValue.where(HitboxTicker.RAY_PARTS, hitEntities.parts).run(() -> this.builder.hitHandler.apply(
                     this.rayCreator,
                     new BlockPos(this.originPos),
                     new RayHitResult(hitEntities, hitBlocks)
-            );
+            ));
         }
 
         //-----remove segments after callers had a tick to consume their final state-----
@@ -273,5 +277,10 @@ public class RiftLibRay {
                     .add(this.up.scale(upAmount))
                     .add(this.direction.scale(forwardAmount));
         }
+    }
+
+    // Multiple segments can hit the same entity. Keep its first contact for the damage callback.
+    protected static class RayTargets extends HashSet<Entity> {
+        protected final Map<Entity, RiftLibCollisionHitbox<?>> parts = new HashMap<>();
     }
 }

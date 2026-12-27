@@ -2,16 +2,16 @@ package anightdazingzoroark.riftlib.hitbox;
 
 import anightdazingzoroark.riftlib.core.IAnimatable;
 import anightdazingzoroark.riftlib.core.manager.AbstractAnimationDataAdvancedEntity;
-import anightdazingzoroark.riftlib.internalMessage.RiftLibSyncHitboxEntityId;
 import anightdazingzoroark.riftlib.model.AnimatedBoundingBox;
-import anightdazingzoroark.riftlib.proxy.ServerProxy;
+import net.minecraft.util.math.AxisAlignedBB;
+import net.minecraft.util.math.Vec3d;
 import net.minecraft.entity.Entity;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
 import java.util.function.Consumer;
-import java.util.function.Function;
+
 
 /**
  * Utility class to manage collisionHitboxes on an IMultiHitboxUser instance
@@ -21,7 +21,8 @@ public class MultiHitboxList<T extends Entity & IAnimatable<? extends AbstractAn
     private final T multiHitboxUser;
     @NotNull
     private final AbstractAnimationDataAdvancedEntity<?, ?> animData;
-    private final Map<String, RiftLibCollisionHitbox<T>> collisionHitboxes = new HashMap<>();
+    private final Map<String, RiftLibCollisionHitbox<T>> collisionHitboxes = new LinkedHashMap<>();
+    private HitboxBounds bounds;
     private final Map<String, List<RiftLibCollisionHitbox<T>>> collisionHitboxesByTag = new HashMap<>();
     private final Map<String, RiftLibOffenseHitbox<T>> offenseHitboxes = new HashMap<>();
     private final Map<String, List<RiftLibOffenseHitbox<T>>> offenseHitboxesByTag = new HashMap<>();
@@ -31,64 +32,61 @@ public class MultiHitboxList<T extends Entity & IAnimatable<? extends AbstractAn
         this.animData = animData;
     }
 
-    /**
-     * Ticked on server (and client hopefully) to update collisionHitboxes
-     * */
     public void updateHitboxes() {
-        //-----reset if bounding box list on anim data got recently updated-----
+        this.updateCollisionHitboxes();
+        this.updateOffenseHitboxes();
+    }
+
+    public void updateCollisionHitboxes() {
         if (this.animData.getBoundingBoxesRecentlyUpdated()) {
-            for (RiftLibCollisionHitbox<T> collisionHitbox : this.collisionHitboxes.values()) {
-                this.multiHitboxUser.getWorld().removeEntityDangerously(collisionHitbox);
-            }
             this.collisionHitboxes.clear();
             this.collisionHitboxesByTag.clear();
         }
-
-        //-----create collision hitboxes from bounding boxes-----
-        for (AnimatedBoundingBox animatedBoundingBox : this.animData.getAnimatedBoundingBoxes().values()) {
-            if (!animatedBoundingBox.canDoCollisions()) continue;
-            if (!this.collisionHitboxes.containsKey(animatedBoundingBox.getName())) {
-                RiftLibCollisionHitbox<T> toCreate = new RiftLibCollisionHitbox<>(this.multiHitboxUser, animatedBoundingBox);
-
-                this.collisionHitboxes.put(animatedBoundingBox.getName(), toCreate);
-                for (String tag : animatedBoundingBox.getTags()) {
-                    this.collisionHitboxesByTag.computeIfAbsent(tag, key -> new ArrayList<>()).add(toCreate);
+        Vec3d position = this.multiHitboxUser.getPositionVector();
+        AnimatedBoundingBox.Pose pose = new AnimatedBoundingBox.Pose(this.animData.getScale(), this.animData.getModelYaw(),
+                name -> {
+                    if (!this.animData.getBoneSnapshotCollection().containsKey(name)) return null;
+                    return this.animData.getBoneSnapshotCollection().get(name).getRight();
+                });
+        AxisAlignedBB union = null;
+        for (AnimatedBoundingBox box : this.animData.getAnimatedBoundingBoxes().values()) {
+            if (!box.canDoCollisions()) continue;
+            OrientedBox shape = box.getWorldSpaceBox(position, pose);
+            RiftLibCollisionHitbox<T> part = this.collisionHitboxes.get(box.getName());
+            if (part == null) {
+                part = new RiftLibCollisionHitbox<>(this.multiHitboxUser, box, shape);
+                this.collisionHitboxes.put(box.getName(), part);
+                for (String tag : box.getTags()) {
+                    this.collisionHitboxesByTag.computeIfAbsent(tag, key -> new ArrayList<>()).add(part);
                 }
             }
+            else part.setShape(shape);
+            union = union == null ? shape.bounds() : union.union(shape.bounds());
         }
+        this.bounds = union == null ? null : new HitboxBounds(union, this.parts(), 0D);
+    }
 
-        //-----tick all already existing collision hitboxes-----
-        for (RiftLibCollisionHitbox<T> collisionHitbox : this.collisionHitboxes.values()) {
-            collisionHitbox.onUpdate();
-
-            //(server side only) sync serverside collision hitboxes to client
-            if (!this.multiHitboxUser.getWorld().isRemote) {
-                ServerProxy.HITBOX_MESSAGE_WRAPPER.sendToAllTracking(
-                        new RiftLibSyncHitboxEntityId(this.multiHitboxUser.getMultiHitboxUser(), collisionHitbox),
-                        this.multiHitboxUser.getMultiHitboxUser()
-                );
-            }
-        }
-
-        //-----tick all already existing offense hitboxes-----
-        if (!this.multiHitboxUser.getWorld().isRemote) {
-            for (RiftLibOffenseHitbox<T> offenseHitbox : this.offenseHitboxes.values()) {
-                offenseHitbox.onUpdate();
-            }
+    public void updateOffenseHitboxes() {
+        if (this.multiHitboxUser.world.isRemote) return;
+        for (RiftLibOffenseHitbox<T> offenseHitbox : List.copyOf(this.offenseHitboxes.values())) {
+            offenseHitbox.onUpdate();
         }
     }
 
-    /**
-     * Required because this is how proxy entities as collisionHitboxes are dealt with in vanilla
-     * */
-    public Entity[] getHitboxesAsArray() {
-        return this.collisionHitboxes.values().toArray(Entity[]::new);
+    @Nullable
+    public HitboxBounds bounds() {
+        return this.bounds;
+    }
+
+    @NotNull
+    public Collection<RiftLibCollisionHitbox<T>> parts() {
+        return Collections.unmodifiableCollection(this.collisionHitboxes.values());
     }
 
     @NotNull
     public RiftLibCollisionHitbox<T> getCollisionHitboxByName(@NotNull String name) {
-        IHitbox<T> hitbox = this.collisionHitboxes.get(name);
-        if (!(hitbox instanceof RiftLibCollisionHitbox<T> collisionHitbox)) {
+        RiftLibCollisionHitbox<T> collisionHitbox = this.collisionHitboxes.get(name);
+        if (collisionHitbox == null) {
             throw new IllegalArgumentException("Given name " + name + " does not correspond to any collision hitbox on this entity!");
         }
         return collisionHitbox;
@@ -108,12 +106,7 @@ public class MultiHitboxList<T extends Entity & IAnimatable<? extends AbstractAn
         if (hitboxList == null) {
             throw new IllegalArgumentException("Given tag " + tagName + " does not correspond to any tags for collision collisionHitboxes on this entity!");
         }
-        return hitboxList.stream().map(new Function<IHitbox<T>, RiftLibCollisionHitbox<T>>() {
-                    @Override
-                    public RiftLibCollisionHitbox<T> apply(IHitbox<T> tiHitbox) {
-                        return (RiftLibCollisionHitbox<T>) tiHitbox;
-                    }
-                }).toList();
+        return List.copyOf(hitboxList);
     }
 
     /**

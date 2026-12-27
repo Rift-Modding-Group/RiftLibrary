@@ -15,8 +15,6 @@ import anightdazingzoroark.riftlib.renderers.geo.GeoBlockRenderer;
 import anightdazingzoroark.riftlib.renderers.geo.GeoBlockRendererTicker;
 import anightdazingzoroark.riftlib.RiftLibMod;
 import anightdazingzoroark.riftlib.core.IAnimatable;
-import anightdazingzoroark.riftlib.hitbox.RiftLibCollisionHitbox;
-import anightdazingzoroark.riftlib.hitbox.EntityHitboxRenderer;
 import anightdazingzoroark.riftlib.hitbox.HitboxTicker;
 import anightdazingzoroark.riftlib.message.RiftLibMessage;
 import anightdazingzoroark.riftlib.particle.ParticleInformation;
@@ -53,7 +51,6 @@ public class ClientProxy extends ServerProxy {
     public void preInit(FMLPreInitializationEvent e) {
         super.preInit(e);
         ModelLoaderRegistry.registerLoader(new AnimatedBlockModelLoader());
-        RenderingRegistry.registerEntityRenderingHandler(RiftLibCollisionHitbox.class, new EntityHitboxRenderer.Factory());
         MinecraftForge.EVENT_BUS.register(new LivingBodyRotationTicker.Client());
         MinecraftForge.EVENT_BUS.register(new ParticleTicker());
         MinecraftForge.EVENT_BUS.register(new RiftLibSoundEffectRegistry());

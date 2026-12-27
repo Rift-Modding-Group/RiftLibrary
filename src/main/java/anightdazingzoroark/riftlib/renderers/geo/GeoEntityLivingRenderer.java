@@ -1,5 +1,6 @@
 package anightdazingzoroark.riftlib.renderers.geo;
 
+import anightdazingzoroark.riftlib.hitbox.HitboxBounds;
 import java.nio.FloatBuffer;
 import java.util.List;
 
@@ -222,6 +223,7 @@ public abstract class GeoEntityLivingRenderer<A extends EntityLivingBase & IAnim
 		if ((livingEntity instanceof IDynamicRideUser<?> && livingEntity.isBeingRidden())) return true;
 
 		boolean mainRender = super.shouldRender(livingEntity, camera, camX, camY, camZ);
+		if (HitboxBounds.of(livingEntity) instanceof HitboxBounds boxes && camera.isBoundingBoxInFrustum(boxes)) return true;
 		if (livingEntity.getParts() == null) return mainRender;
 
 		for (Entity hitboxPart : livingEntity.getParts()) {

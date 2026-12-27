@@ -2,7 +2,7 @@ package anightdazingzoroark.riftlib.molang;
 
 import anightdazingzoroark.riftlib.core.manager.AbstractAnimationData;
 import anightdazingzoroark.riftlib.exceptions.MolangException;
-import anightdazingzoroark.riftlib.hitbox.IMultiHitboxUser;
+import anightdazingzoroark.riftlib.hitbox.IOffenseHitboxUser;
 import anightdazingzoroark.riftlib.molang.expressions.MolangAssignment;
 import anightdazingzoroark.riftlib.molang.expressions.MolangExpression;
 import anightdazingzoroark.riftlib.molang.expressions.MolangMultiStatement;
@@ -40,23 +40,23 @@ public class MolangParser extends MathBuilder {
         });
         this.registerFunction("function.create_offense_hitbox_by_name", 1, (arguments, animationData) -> {
             if (animationData == null || animationData.getWorld() == null || animationData.getWorld().isRemote) return 0D;
-            if (!(animationData.getHolder() instanceof IMultiHitboxUser<?> multiHitboxUser)) return 0D;
-            return MolangUtils.booleanToDouble(multiHitboxUser.getMultiHitboxList().createOffenseHitboxByName(arguments[0].getString()));
+            if (!(animationData.getHolder() instanceof IOffenseHitboxUser<?> attacker)) return 0D;
+            return MolangUtils.booleanToDouble(attacker.getOffenseHitboxes().createOffenseHitboxByName(arguments[0].getString()));
         });
         this.registerFunction("function.destroy_offense_hitbox_by_name", 1, (arguments, animationData) -> {
             if (animationData == null || animationData.getWorld() == null || animationData.getWorld().isRemote) return 0D;
-            if (!(animationData.getHolder() instanceof IMultiHitboxUser<?> multiHitboxUser)) return 0D;
-            return MolangUtils.booleanToDouble(multiHitboxUser.getMultiHitboxList().removeOffenseHitboxByName(arguments[0].getString()));
+            if (!(animationData.getHolder() instanceof IOffenseHitboxUser<?> attacker)) return 0D;
+            return MolangUtils.booleanToDouble(attacker.getOffenseHitboxes().removeOffenseHitboxByName(arguments[0].getString()));
         });
         this.registerFunction("function.create_offense_hitbox_by_tag", 1, (arguments, animationData) -> {
             if (animationData == null || animationData.getWorld() == null || animationData.getWorld().isRemote) return 0D;
-            if (!(animationData.getHolder() instanceof IMultiHitboxUser<?> multiHitboxUser)) return 0D;
-            return MolangUtils.booleanToDouble(multiHitboxUser.getMultiHitboxList().createOffenseHitboxesByTag(arguments[0].getString()));
+            if (!(animationData.getHolder() instanceof IOffenseHitboxUser<?> attacker)) return 0D;
+            return MolangUtils.booleanToDouble(attacker.getOffenseHitboxes().createOffenseHitboxesByTag(arguments[0].getString()));
         });
         this.registerFunction("function.destroy_offense_hitbox_by_tag", 1, (arguments, animationData) -> {
             if (animationData == null || animationData.getWorld() == null || animationData.getWorld().isRemote) return 0D;
-            if (!(animationData.getHolder() instanceof IMultiHitboxUser<?> multiHitboxUser)) return 0D;
-            return MolangUtils.booleanToDouble(multiHitboxUser.getMultiHitboxList().removeOffenseHitboxesByTag(arguments[0].getString()));
+            if (!(animationData.getHolder() instanceof IOffenseHitboxUser<?> attacker)) return 0D;
+            return MolangUtils.booleanToDouble(attacker.getOffenseHitboxes().removeOffenseHitboxesByTag(arguments[0].getString()));
         });
         this.registerFunction("function.set_render_color", 4, (arguments, animationData) -> {
             if (animationData == null) return 0D;

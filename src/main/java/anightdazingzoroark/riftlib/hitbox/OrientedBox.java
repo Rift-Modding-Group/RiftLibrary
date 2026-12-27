@@ -8,7 +8,9 @@ import net.minecraft.util.math.Vec3d;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-/** Half edges retain non-uniform scale, including shear inherited from animated ancestors. */
+/**
+ * Half edges retain non-uniform scale, including shear inherited from animated ancestors.
+ * */
 public class OrientedBox {
     private static final Vec3d[] WORLD_AXES = {new Vec3d(1, 0, 0), new Vec3d(0, 1, 0), new Vec3d(0, 0, 1)};
     private final Vec3d center;

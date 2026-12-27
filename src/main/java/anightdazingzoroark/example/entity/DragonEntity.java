@@ -7,7 +7,9 @@ import anightdazingzoroark.riftlib.core.controller.AnimationController;
 import anightdazingzoroark.riftlib.core.controller.AnimationControllerState;
 import anightdazingzoroark.riftlib.core.manager.AnimationDataEntityLiving;
 import anightdazingzoroark.riftlib.hitbox.IMultiHitboxUser;
+import anightdazingzoroark.riftlib.hitbox.IOffenseHitboxUser;
 import anightdazingzoroark.riftlib.hitbox.MultiHitboxList;
+import anightdazingzoroark.riftlib.hitbox.OffenseHitboxList;
 import anightdazingzoroark.riftlib.hitbox.RiftLibCollisionHitbox;
 import anightdazingzoroark.riftlib.ray.*;
 import anightdazingzoroark.riftlib.ray.rayShape.motion.RiftLibRayBoxMotionShape;
@@ -31,11 +33,13 @@ import org.jspecify.annotations.NonNull;
 import javax.annotation.Nullable;
 import java.util.List;
 
-public class DragonEntity extends EntityCreature implements IAnimatable<AnimationDataEntityLiving>, IMultiHitboxUser<DragonEntity>, IDynamicRideUser<DragonEntity> {
+public class DragonEntity extends EntityCreature implements IAnimatable<AnimationDataEntityLiving>, IMultiHitboxUser<DragonEntity>, IOffenseHitboxUser<DragonEntity>, IDynamicRideUser<DragonEntity> {
     private static final DataParameter<Boolean> BREATHING_FIRE = EntityDataManager.createKey(DragonEntity.class, DataSerializers.BOOLEAN);
     @NotNull
     private final AnimationDataEntityLiving animationData = new AnimationDataEntityLiving(this);
     private final MultiHitboxList<DragonEntity> multiHitboxList;
+    @NotNull
+    private final OffenseHitboxList<DragonEntity> offenseHitboxes = new OffenseHitboxList<>(this);
     @NotNull
     private final DynamicRidePosList ridePositions;
     @NotNull
@@ -149,6 +153,12 @@ public class DragonEntity extends EntityCreature implements IAnimatable<Animatio
     @NotNull
     public MultiHitboxList<DragonEntity> getMultiHitboxList() {
         return this.multiHitboxList;
+    }
+
+    @Override
+    @NotNull
+    public OffenseHitboxList<DragonEntity> getOffenseHitboxes() {
+        return this.offenseHitboxes;
     }
 
     @Override

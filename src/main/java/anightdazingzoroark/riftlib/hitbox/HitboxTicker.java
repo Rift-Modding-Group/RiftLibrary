@@ -34,17 +34,25 @@ public class HitboxTicker {
 
     private static void tickWorld(@NotNull World world) {
         List<Entity> owners = new ArrayList<>();
+        List<RiftLibOffenseHitbox<?>> attacks = new ArrayList<>();
         for (Entity entity : world.loadedEntityList) {
             if (entity instanceof IMultiHitboxUser<?> user && entity.isEntityAlive()) {
-                user.getMultiHitboxList().updateCollisionHitboxes();
+                user.getMultiHitboxList().updateHitboxes();
                 owners.add(entity);
+            }
+            if (!world.isRemote && entity instanceof IOffenseHitboxUser<?> attacker) {
+                OffenseHitboxList<?> hitboxes = attacker.getOffenseHitboxes();
+                if (hitboxes.active.isEmpty()) continue;
+                if (!entity.isEntityAlive()) hitboxes.clear();
+                else attacks.addAll(hitboxes.active.values());
             }
         }
         OWNERS.put(world, List.copyOf(owners));
-        // All targets must have the same tick's pose before any attack is evaluated.
-        if (!world.isRemote) {
-            for (Entity owner : owners) {
-                if (!owner.isDead) ((IMultiHitboxUser<?>) owner).getMultiHitboxList().updateOffenseHitboxes();
+        // Snapshot before callbacks so a replacement cannot tick twice or be removed with its predecessor.
+        for (RiftLibOffenseHitbox<?> attack : attacks) {
+            attack.onUpdate();
+            if (attack.isDead()) {
+                attack.getParent().getOffenseHitboxes().active.remove(attack.getBoundingBox().getName(), attack);
             }
         }
     }

@@ -4,7 +4,9 @@ import anightdazingzoroark.riftlib.core.AnimatableRunValue;
 import anightdazingzoroark.riftlib.core.IAnimatable;
 import anightdazingzoroark.riftlib.core.manager.AnimationDataEntityLiving;
 import anightdazingzoroark.riftlib.hitbox.IMultiHitboxUser;
+import anightdazingzoroark.riftlib.hitbox.IOffenseHitboxUser;
 import anightdazingzoroark.riftlib.hitbox.MultiHitboxList;
+import anightdazingzoroark.riftlib.hitbox.OffenseHitboxList;
 import anightdazingzoroark.riftlib.ray.rayShape.impact.RiftLibRaySphereImpactShape;
 import anightdazingzoroark.riftlib.ray.RiftLibRayBuilder;
 import anightdazingzoroark.riftlib.ray.RiftLibRayHelper;
@@ -18,9 +20,11 @@ import net.minecraftforge.fml.relauncher.Side;
 import org.jetbrains.annotations.NotNull;
 import org.jspecify.annotations.NonNull;
 
-public class FlyingPufferfishEntity extends EntityFlying implements IAnimatable<AnimationDataEntityLiving>, IMultiHitboxUser<FlyingPufferfishEntity> {
+public class FlyingPufferfishEntity extends EntityFlying implements IAnimatable<AnimationDataEntityLiving>, IMultiHitboxUser<FlyingPufferfishEntity>, IOffenseHitboxUser<FlyingPufferfishEntity> {
     @NotNull
     private final MultiHitboxList<FlyingPufferfishEntity> multiHitboxList;
+    @NotNull
+    private final OffenseHitboxList<FlyingPufferfishEntity> offenseHitboxes = new OffenseHitboxList<>(this);
     @NotNull
     private final AnimationDataEntityLiving animationData = new AnimationDataEntityLiving(this);
     @NotNull
@@ -67,6 +71,12 @@ public class FlyingPufferfishEntity extends EntityFlying implements IAnimatable<
     @NotNull
     public MultiHitboxList<FlyingPufferfishEntity> getMultiHitboxList() {
         return this.multiHitboxList;
+    }
+
+    @Override
+    @NotNull
+    public OffenseHitboxList<FlyingPufferfishEntity> getOffenseHitboxes() {
+        return this.offenseHitboxes;
     }
 
     //hitbox stuff ends here

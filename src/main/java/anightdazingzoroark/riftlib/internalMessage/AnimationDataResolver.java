@@ -19,7 +19,9 @@ import java.lang.reflect.Constructor;
 
 public class AnimationDataResolver {
     @Nullable
-    public static AbstractAnimationData<?, ?> resolveNBTAsData(@NotNull World world, @NotNull NBTTagCompound nbtTagCompound) {
+    public static AbstractAnimationData<?, ?> resolveNBTAsData(@Nullable World world, @NotNull NBTTagCompound nbtTagCompound) {
+        if (world == null) return null;
+
         String targetType = nbtTagCompound.getString("AnimationTargetType");
 
         //anything commented out will be dealt with later :tm:
